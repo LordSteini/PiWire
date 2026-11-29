@@ -34,16 +34,17 @@ function simulationLog(text) {
   console.scrollTop=console.scrollHeight;
 }
 function simulationPaint() {
-  if(!simulationMode||!simulationState)return;
-  const measurements=new Map((simulationState.measurements||[]).map(m=>[m.id,m]));
-  const warnings=new Set((simulationState.warnings||[]).map(w=>w.part));
+  if(!simulationMode)return;
+  const state=simulationState??{};
+  const measurements=new Map((state.measurements||[]).map(m=>[m.id,m]));
+  const warnings=new Set((state.warnings||[]).map(w=>w.part));
   const compiled=simulationTopology??PiWireSimulation.compile(doc);
   for(const part of doc.parts) {
     const group=[...$('scene').querySelectorAll('[data-part]')].find(node=>node.dataset.part===part.id);
     if(!group)continue;
     const model=compiled.parts.find(p=>p.id===part.id)?.model;
     group.classList.toggle('simulation-unsupported',model==='none');
-    group.classList.toggle('simulation-warning',warnings.has(part.id)||(part.kind==='pi'&&(simulationState.warnings||[]).some(w=>w.code==='gpio-overload')));
+    group.classList.toggle('simulation-warning',warnings.has(part.id)||(part.kind==='pi'&&(state.warnings||[]).some(w=>w.code==='gpio-overload')));
     const measurement=measurements.get(part.id);
     if(model==='led') {
       const brightness=Math.min(1,Math.max(0,(measurement?.current||0)/.008));
@@ -53,9 +54,9 @@ function simulationPaint() {
     }
     if(['switch','button','closedSwitch','changeover'].includes(model)) {
       group.classList.add('simulation-switch');
-      group.setAttribute('role','button');group.setAttribute('tabindex','0');
-      group.setAttribute('aria-label',part.name);group.setAttribute('aria-pressed',String(!!simulationState.switches?.[part.id]));
-      if(simulationState.switches?.[part.id])group.classList.add('simulation-closed');
+      group.setAttribute('role','button');group.setAttribute('tabindex',state.nodes?'0':'-1');group.setAttribute('aria-disabled',String(!state.nodes));
+      group.setAttribute('aria-label',part.name);group.setAttribute('aria-pressed',String(!!state.switches?.[part.id]));
+      if(state.switches?.[part.id])group.classList.add('simulation-closed');
     }
     if(measurement&&part.kind!=='junction') {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
@@ -124,7 +125,7 @@ async function simulationSetMode(enabled) {
   simulationBusy=true;
   try {
     if(tourPreview)finishTour();
-    if(!enabled)await simulationStop();
+    if(!enabled){try{await simulationStop();}catch(error){simulationLog(error.message+'\n');}}
     simulationMode=enabled;cancelWire();selected=null;
     document.body.classList.toggle('simulation-mode',enabled);
     $('simulationPane').hidden=!enabled;
@@ -135,7 +136,7 @@ async function simulationSetMode(enabled) {
     if(enabled) {
       $('simulationCode').value=doc.simulation?.code??'';
       simulationRunningCode=null;simulationEditorStatus();
-      try{simulationTopology=PiWireSimulation.compile(doc);}catch(error){simulationTopology=null;simulationState=null;simulationLog(error.message+'\n');throw error;}
+      try{simulationTopology=PiWireSimulation.compile(doc);}catch(error){simulationTopology=null;simulationState=null;simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');throw error;}
       simulationState={measurements:[],switches:{},warnings:simulationTopology.parts.filter(p=>p.model==='none').map(p=>({code:'unsupported',part:p.id})),state:'idle'};
       simulationResult(simulationState);
       try {
@@ -185,7 +186,7 @@ document.addEventListener('click',event=>{
 },true);
 let heldSimulationButton=null;
 async function simulationSwitch(part,closed) {
-  if(!simulationState)return;
+  if(!simulationState?.nodes)return;
   try{const epoch=simulationEpoch;const result=await simulationCall('switch',{part,closed});if(epoch===simulationEpoch)simulationResult(result);}catch(e){simulationLog(e.message+'\n');}
 }
 $('canvas').addEventListener('pointerdown',event=>{

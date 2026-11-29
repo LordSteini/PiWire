@@ -163,7 +163,7 @@ class Circuit:
     def voltage(self,node):return 0.0 if node==0 else self.values.get(f'v({node})',0.0)
 
     def snapshot(self):
-        inputs={str(pin):bool(state['value']>=.5) for pin,state in self.gpio.items() if state['mode']=='out'}
+        inputs={str(pin):(state['value']>=.5 if state['mode']=='out' else state['pull']=='up') for pin,state in self.gpio.items()}
         for part in self.parts:
             if part['model']=='pi':
                 for pin,node in zip(part['pins'],part['nodes']):
@@ -174,7 +174,7 @@ class Circuit:
             if part['model']=='pi':visible.update({PHYSICAL[p]:n for p,n in zip(part['pins'],part['nodes']) if p in PHYSICAL})
         for pin in sorted(set(visible)|set(self.gpio)):
             state=self.gpio.get(pin,{'mode':'in','pull':'off','value':0})
-            voltage=self.voltage(visible[pin]) if pin in visible else 3.3*state['value'] if state['mode']=='out' else 0
+            voltage=self.voltage(visible[pin]) if pin in visible else 3.3*state['value'] if state['mode']=='out' else 3.3 if state['pull']=='up' else 0
             gpio_rows.append({'bcm':pin,'physical':next(p for p,bcm in PHYSICAL.items() if bcm==pin),'mode':state['mode'],'pull':state['pull'],'voltage':voltage,'high':voltage>=1.65,'dutyCycle':state['value'] if state['mode']=='out' else None})
         return {'gpio':gpio_rows,'measurements':self.measurements,'inputs':inputs,'warnings':self.warnings,
                 'nodes':{str(n):self.voltage(n) for n in range(self.node_count)},'switches':dict(self.switches)}

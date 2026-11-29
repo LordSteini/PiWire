@@ -1,6 +1,6 @@
-# PiWire 2.2.0
+# PiWire 2.3.0
 
-PiWire is a desktop editor for drawing Raspberry Pi GPIO schematics. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor works offline. The interface and introductory tour are available in German and English.
+PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
 
 [Download the latest release](https://github.com/LordSteini/PiWire/releases/latest) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.2.0.md)
 
@@ -36,11 +36,13 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 - **Project files and exports.** Save an editable `.piwire` project or create a monochrome A4 PDF or SVG. On macOS, PiWire registers as an editor for its project files and provides a document icon plus a Quick Look thumbnail extension.
 - **Settings and help.** Switch between German and English, control GitHub update checks, reopen the tour, or browse the help by topic.
 
-PiWire is a drawing tool. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
+Simulation uses simplified electrical models. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
-## Simulation development preview
+## GPIO and DC simulation
 
-The simulation branch adds a Python editor and ngspice-backed DC simulation. See [setup, supported GPIO APIs and electrical limits](docs/simulation.md). This preview is not included in the 2.2.0 downloads above.
+Switch to Simulation to run Python, press buttons in the schematic and inspect GPIO states and voltage/current/power. Python and ngspice are bundled. [Instructions, supported APIs and model limits](docs/simulation.md).
+
+Version 2.3.0 is being prepared; the 2.2.0 links above still refer to the previous published release until publication.
 
 ## Build from source
 

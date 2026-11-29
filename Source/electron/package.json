@@ -1,1 +1,7 @@
-{"name":"piwire","version":"2.2.0","description":"Desktop editor for Raspberry Pi GPIO schematics","main":"main.cjs","license":"MIT"}
+{
+  "name": "piwire",
+  "version": "2.3.0",
+  "description": "Raspberry Pi GPIO schematic editor and DC simulator",
+  "main": "main.cjs",
+  "license": "MIT"
+}

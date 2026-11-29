@@ -1,58 +1,70 @@
-# Simulation preview
+# GPIO and DC simulation
 
-PiWire now has separate **Draw** and **Simulation** modes. Simulation opens a Python editor, console and measurement table beside the existing schematic. Run the program, press a momentary button or toggle a switch in the drawing, and inspect component voltages, branch currents and power. Drawing and routing are locked while in Simulation mode. Code is saved inside the `.piwire` project; it never runs automatically when opening a file.
+[User guide](user-guide.md) · [Deutsch](handbuch.md)
 
-## Development setup
+PiWire's **Simulation** mode runs Python against the circuit you drew. Python, ngspice 47, GPIO Zero 2.0.1 and colorzero 2.0 are bundled for offline use. No Raspberry Pi, Python installation, ngspice installation or cloud account is needed.
 
-This is a development preview, not a published release. The desktop bridge works in the native macOS app and Electron builds on Windows/Linux. The macOS CI preview stages Python, ngspice, GPIO Zero and their dependency notices into the app for the runner architecture. Source builds and Windows/Linux currently require **Python 3.10+**, **ngspice**, and the packages in `Source/simulation/requirements.txt`:
+## Run your first circuit
 
-```sh
-python3 -m pip install -r Source/simulation/requirements.txt
-# macOS
-brew install ngspice
-# Debian / Ubuntu
-sudo apt install ngspice
-```
+1. Open the bundled **Traffic light with pedestrian button** project, or draw a supported circuit.
+2. Select **Simulation**. The component palette and properties give way to the Python editor, console, GPIO table and electrical measurements. Wiring is locked in this mode.
+3. Paste Python, open a UTF-8 `.py` file, or insert an example. The traffic-light project includes code. A blank editor runs the electrical circuit without a control program.
+4. Select **Run**. Hold a button with the mouse or focus it and hold **Space**/**Enter**. Switches toggle on each activation.
+5. Inspect voltage/current on the drawing and voltage/current/power in **Measurements**. The GPIO table shows BCM number, physical pin, mode, voltage and logic level.
+6. Select **Stop** to terminate the program and reset GPIOs and switches. **Reset** also clears displayed results and the console. Return to **Draw** to edit the circuit.
 
-On Windows, install Python and the ngspice executable, then place them on PATH. `PIWIRE_PYTHON` selects a Python executable; `PIWIRE_NGSPICE` selects the ngspice executable. The desktop hosts also recognize staged runtimes under `Source/simulation/runtime/`. Build scripts copy the simulation service and staged dependencies into the app. `stage_macos.py` stages the standalone Python archive with a pinned SHA-256 and relocates ngspice and its non-system dynamic libraries. This preview is architecture-specific even though the native Swift host is universal. Cross-platform release bundling remains future work.
+Python code is saved with the `.piwire` project. **Save Python** also exports a standalone `.py` file. Opening a project never executes its code automatically. Changes made while a program runs take effect on the next Run, as indicated above the editor. Errors identify the source line where possible and keep the traceback in the console.
+
+The example pins are **BCM** numbers: red 17 (physical 11), yellow 27 (physical 13), green 22 (physical 15), pedestrian button 23 (physical 16), and ground physical 25. Other example programs use GPIO17; adjust them to your drawing.
+
+## Supported programs
+
+| Interface | Included support |
+| --- | --- |
+| Standard Python | Python 3.12, including normal imports, loops, conditions, functions, threads and standard-library modules |
+| GPIO Zero 2.0.1 | Real library with a PiWire pin factory; digital inputs/outputs, LED, Button, PWMLED and pin events |
+| RPi.GPIO adapter | BCM/BOARD numbering, setup, input/output, channel lists, cleanup, event detection/callbacks, wait_for_edge and PWM duty cycle |
+
+The GPIO transport is independent of these adapters. Additional libraries/languages can be added without replacing the circuit engine. This release does **not** provide arbitrary Raspberry Pi OS compatibility, `/dev` hardware emulation or all third-party packages. GPIO Zero classes that need unsupported peripherals are not guaranteed to work. SPI requests are rejected explicitly. I²C/SPI/UART devices are not simulated. Mock-pin debounce timing, contact bounce, hardware interrupts and real-time timing guarantees are not modeled.
+
+Python runs locally with your user permissions in a separate interpreter. It is **not a security sandbox**: run only trusted code. Stop forcibly terminates the worker, so Python `finally` blocks are not guaranteed to run. PiWire resets its virtual GPIO state itself. Separate execution keeps an infinite loop from blocking the editor.
+
+## Supported electrical models
+
+| Model | Behavior |
+| --- | --- |
+| Resistor | Resistance from the value field, such as `330 Ω`, `4.7 kΩ`, `4,7 kΩ` or `1M` |
+| LED and diode | Generic diode characteristics; polarity matters |
+| Switch/button | Latching, momentary, normally closed and changeover contacts |
+| Supply/battery | Voltage from the value field, such as `3.3 V` or `5 V` |
+| Ground/junction | Common reference and explicit electrical connections |
+| Voltmeter/ammeter | High-impedance voltage and low-impedance current measurement |
+| Raspberry Pi | 3.3 V GPIO, 3.3/5 V power rails, pull resistors and shared grounds |
+
+Custom two-terminal symbols can select a model in **Properties**. Terminal 1 maps to A/+ and terminal 2 to K/−. Their value field supplies resistance or source voltage where applicable. Unsupported parts are dimmed and listed as **not simulated**. They are omitted from the electrical calculation, so results for such circuits are incomplete. No raw SPICE statements are accepted from project value fields.
+
+Only terminals joined by wires or explicit junctions are connected. Crossing lines alone do not create a connection. One Raspberry Pi is supported per simulated circuit. The GPIO table uses BCM numbers; the drawing identifies physical header numbers.
+
+## Accuracy and limits
+
+ngspice calculates DC operating points after changes. Capacitor/inductor transients, motors, relays, transistor models, thermal effects, CPU execution and time-domain signal plots are not included. PWM is an **averaged voltage**, not individual pulses; nonlinear loads under PWM may differ substantially from real hardware.
+
+GPIO outputs use 3.3 V sources with 50 Ω series resistance, pull resistors use 50 kΩ, and rails/external sources include 0.05 Ω series resistance. Tiny leakage resistors stabilize floating nodes. Unconnected inputs have no modeled noise or metastability. These are illustrative models, not manufacturer-certified board models.
+
+Basic overload warnings use fixed illustrative thresholds: LED forward current above 20 mA or reverse voltage below −5 V, resistor dissipation above 0.25 W and output GPIO current above 16 mA. They do not cover every unsafe circuit or universal component ratings. An overload does not destroy the simulated component. Consult the actual board/component datasheet before building hardware.
+
+## Build and validation
+
+Runtime sources, checksums and build flags are recorded under each bundled runtime. `stage_runtime.py` downloads a SHA-256-pinned portable Python archive and builds a SHA-256-pinned, headless ngspice source archive. ngspice is built without X11, readline or OpenMP dependencies. Its complete source archive and notices are included. GPIO libraries retain their distribution notices.
 
 ```sh
 cd Source
+python3 simulation/stage_runtime.py
 node test.cjs
 node simulation/tests/topology.cjs
-PIWIRE_REQUIRE_NGSPICE=1 python3 -m unittest discover -s simulation/tests -v
-python3 simulation/stage_macos.py
+# Use the staged runtime's Python for integration tests.
+python3 simulation/check_bundle.py simulation
 python3 build.py mac-dev simulation
 ```
 
-## First circuit
-
-Open `Source/Beispiel-Ampel.piwire`, enter Simulation mode, and start the prefilled code. The traffic-light LEDs use BCM 17, 27 and 22. The pedestrian button uses BCM 23 and closes to ground; GPIO Zero's Button enables its pull-up. Hold the button to change from green to red. Release it to return to green.
-
-Python runs locally with the current user's permissions, in a separate interpreter. This is process separation, **not a security sandbox**: only run trusted programs. Stop kills the interpreter and resets GPIOs and switches. Infinite loops cannot block the editor. On Unix the worker has its own process group, which Stop terminates as well.
-
-## Compatibility
-
-The electrical engine and GPIO transport are independent of the language adapters:
-
-- **GPIO Zero 2.0.1:** the actual library runs against a custom pin factory. Digital inputs/outputs, LED, Button, edge callbacks and PWM-capable pins connect to the electrical circuit. Device classes needing unimplemented peripherals are not guaranteed to work. SPI is explicitly rejected.
-- **RPi.GPIO adapter:** BCM/BOARD numbering, setup, input/output (single or multiple channels), cleanup, edge detection/callbacks, wait_for_edge and PWM duty cycle are implemented. This is a compatibility layer, not the original Raspberry Pi binary module. It does not expose real host GPIOs.
-- **Other languages/backends:** not implemented yet. The structured GPIO command protocol allows more adapters without changing the circuit engine. I²C, SPI and UART peripherals are not simulated in this preview.
-
-## Electrical scope and limits
-
-ngspice computes DC operating points after GPIO and switch changes. Models currently cover resistors, generic LEDs/diodes, supplies/batteries, momentary and latching switches, normally closed and changeover contacts, ground, junctions and voltage/current meters. All Raspberry Pi grounds share the reference node. Only connected terminals and explicit junctions create electrical connections; crossing lines alone do not.
-
-GPIO outputs are modeled as 3.3 V sources with 50 Ω series resistance. Pull resistors use 50 kΩ. Power rails and external supplies include 0.05 Ω series resistance. Tiny leakage resistors stabilize floating nodes. These are illustrative defaults, not board- or manufacturer-certified models. Floating inputs currently resolve through that leakage; no noise or metastability is modeled.
-
-PWM uses **averaged output voltage**. It does not simulate individual pulses or accurately predict nonlinear loads under PWM. No transient capacitor/inductor analysis, thermal simulation, precise timing, CPU emulation or full Raspberry Pi OS is provided.
-
-Basic warnings flag LED forward current over 20 mA/reverse voltage below −5 V, resistor dissipation over 0.25 W, and output GPIO current over 16 mA. These are preview thresholds, not universal component ratings. An overload does not destroy the model.
-
-Custom two-terminal symbols can choose a model in Properties, with terminal 1 as A/+ and terminal 2 as K/−. Their value field supplies the resistance or source voltage where applicable. Unsupported components are dimmed and listed as **not simulated**; they are omitted electrically. Results for such circuits are therefore incomplete. No raw SPICE text is accepted from project values.
-
-## Licenses
-
-PiWire remains MIT licensed. ngspice is an external dependency; its distribution includes its own license notices. GPIO Zero and colorzero retain their upstream licenses. A release that bundles these dependencies must preserve the corresponding notices and runtime licenses.
-
-macOS builds now require staged dependencies and fail rather than creating an incomplete app. Each built app is checked with only its internal Python/ngspice and a system-only PATH. CI repeats that check on the extracted ZIP, including an interactive GPIO Zero button/LED circuit.
+Build Windows runtimes in MSYS2 MINGW64 with gcc/make/bison/flex and Python available. Source builds require a development toolchain; downloaded application packages require none. Universal Mac builds require both `macos-arm64` and `macos-x86_64` runtime directories. Packaged-app checks strip development Python/ngspice overrides and run a real interactive circuit using only bundled dependencies.

@@ -7,7 +7,7 @@ permissions:
   contents: read
 concurrency:
   group: simulation-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 env:
   PYTHONUTF8: '1'
 jobs:
@@ -35,7 +35,7 @@ jobs:
         with:
           node-version: '22'
       - if: runner.os == 'Linux'
-        run: sudo apt-get update && sudo apt-get install -y build-essential bison flex
+        run: sudo apt-get update && sudo apt-get install -y build-essential bison flex xvfb libnss3 libatk-bridge2.0-0 libx11-xcb1 libgbm1 libasound2
       - if: runner.os == 'Windows'
         uses: msys2/setup-msys2@v2
         with:
@@ -49,6 +49,7 @@ jobs:
             Source/simulation/runtime
             Source/simulation/vendor
           key: simulation-runtime-${{ matrix.target }}-${{ hashFiles('Source/simulation/stage_runtime.py', 'Source/simulation/python-runtimes.json', 'Source/simulation/requirements.txt') }}
+          restore-keys: simulation-runtime-${{ matrix.target }}-
       - if: runner.os != 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'
         run: python3 Source/simulation/stage_runtime.py
       - if: runner.os == 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'

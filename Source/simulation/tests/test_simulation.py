@@ -103,6 +103,19 @@ class Programs(unittest.TestCase):
         self.host.action('switch',dict(part='button',closed=True))
         self.wait(lambda r,c:next(m['current'] for m in r['measurements'] if m['id']=='led')>.001)
 
+    def test_failed_circuit_can_stop_and_restart(self):
+        invalid=circuit([part('r','resistor',[1,0],'not a resistance')],2)
+        with self.assertRaises(ValueError):self.host.start(dict(circuit=invalid,code=''))
+        self.assertEqual(self.host.action('stop',{})['state'],'idle')
+        self.host.start(dict(circuit=self.drawing,code='print("recovered")'))
+        self.wait(lambda r,c:'recovered' in c)
+
+    def test_unshown_gpio_pull_up(self):
+        c=Circuit(self.drawing)
+        self.assertTrue(c.gpio_request(dict(op='configure',pin=2,mode='in',pull='up'))['2'])
+        c.gpio_request(dict(op='configure',pin=2,mode='out'))
+        self.assertTrue(c.gpio_request(dict(op='write',pin=2,value=1))['2'])
+
     def test_error_line_and_reset(self):
         self.host.start(dict(circuit=self.drawing,code='x=1\nraise ValueError("line two")'))
         result=self.wait(lambda r,c:r['state']=='error')

@@ -1,6 +1,11 @@
 'use strict';
 
 const messages = {
+  "Pythoncode einfügen oder Beispiel laden": "Paste Python code or load an example",
+  "Schaltung und Python simulieren": "Simulate circuits and Python",
+  "Wechsle zu Simulation, füge Pythoncode ein oder lade ein Beispiel und klicke auf Starten. Taster lassen sich mit Maus, Leertaste oder Enter halten. Stoppen setzt GPIOs zurück. Code wird im Projekt gespeichert.": "Switch to Simulation, paste Python or load an example, then select Run. Hold buttons using the mouse, Space or Enter. Stop resets GPIOs. Code is saved in the project.",
+  "Python und ngspice sind enthalten. Unterstützt werden GPIO- und Gleichstromschaltungen; PWM wird gemittelt. Nicht unterstützte Bauteile werden markiert. Weitere Grenzen stehen im Simulationsbereich.": "Python and ngspice are included. GPIO and DC circuits are supported; PWM is averaged. Unsupported components are marked. More limitations appear in the Simulation panel.",
+
   "Python öffnen …": "Open Python…",
   "Python speichern …": "Save Python…",
   "Beispielprogramm": "Example program",

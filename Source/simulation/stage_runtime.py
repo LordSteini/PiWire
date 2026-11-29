@@ -42,6 +42,14 @@ def main():
     key=target();runtime=ROOT/'runtime'/key;runtime.mkdir(parents=True,exist_ok=True)
     source_dir=runtime/'sources';source_dir.mkdir(exist_ok=True)
     python_spec=json.loads((ROOT/'python-runtimes.json').read_text())[key]
+    info_path=runtime/'runtime-info.json'
+    if info_path.is_file():
+        info=json.loads(info_path.read_text())
+        python_path=runtime/('python/python.exe' if os.name=='nt' else 'python/bin/python3')
+        spice_path=runtime/('ngspice.exe' if os.name=='nt' else 'ngspice')
+        if info.get('target')==key and info.get('python')==python_spec and info.get('ngspice',{}).get('sha256')==NGSPICE_SHA and info.get('ngspice',{}).get('configure')==FLAGS and python_path.is_file() and spice_path.is_file() and (ROOT/'vendor/gpiozero/__init__.py').is_file():
+            print('Reusing verified runtime sources/build:',key)
+            return
     cache=ROOT.parent/'build/downloads';cache.mkdir(parents=True,exist_ok=True)
     python_archive=cache/f'python-{key}.tar.gz'
     download(python_spec['url'],python_archive,python_spec['sha256'])
@@ -81,7 +89,7 @@ def main():
             subprocess.run(['codesign','--force','--sign','-',str(runtime/name)],check=True)
         else:
             dependencies=subprocess.check_output(['ldd',str(runtime/name)],text=True)
-            allowed=('linux-vdso','libc.so','libm.so','libpthread.so','libdl.so','librt.so','ld-linux')
+            allowed=('linux-vdso','libc.so','libstdc++.so','libgcc_s.so','libm.so','libpthread.so','libdl.so','librt.so','ld-linux')
             if any(line.strip() and not any(name in line for name in allowed) for line in dependencies.splitlines()):raise RuntimeError('Unexpected Linux ngspice dependencies: '+dependencies)
     (runtime/'runtime-info.json').write_text(json.dumps({'target':key,'python':python_spec,'ngspice':{'version':'47','url':NGSPICE_URL,'sha256':NGSPICE_SHA,'configure':FLAGS}},indent=2))
     print('Staged standalone runtime:',key)

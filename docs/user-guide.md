@@ -1,4 +1,4 @@
-# PiWire 2.2.0 User Guide
+# PiWire 2.3.0 User Guide
 
 [Downloads and repository overview](../README.md) · [Deutsch](handbuch.md)
 
@@ -74,3 +74,8 @@ PiWire requests a decision before closing or switching away from a project with 
 ## 7. Language, updates, and help
 
 In **Settings**, choose English, German, or the system language. Settings also controls GitHub update checks at launch. When a newer version is available, PiWire offers the package for your platform and shows installation instructions. **PiWire Help** in the menu bar or **?** in the editor opens the quick start, wiring instructions, and shortcuts.
+
+
+## 8. GPIO and DC simulation
+
+Switch to **Simulation** to run Python against your circuit, open/save Python files, interact with buttons and inspect electrical values. Python and ngspice are bundled. Read the [simulation guide](simulation.md) for instructions and supported models.

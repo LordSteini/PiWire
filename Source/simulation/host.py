@@ -41,7 +41,8 @@ class Host:
         if not isinstance(code,str) or len(code.encode())>200000:raise ValueError('Program must be at most 200 KB')
         self.stop()
         with self.lock:
-            self.logs=[];self.circuit=Circuit(data['circuit']);self.circuit.solve()
+            self.logs=[];self.circuit=None
+            candidate=Circuit(data['circuit']);candidate.solve();self.circuit=candidate
             self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,start_new_session=os.name != 'nt',creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             child=self.worker;generation=self.generation
             child.stdin.write(json.dumps({'code':code})+'\n');child.stdin.flush()

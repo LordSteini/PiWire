@@ -1,4 +1,4 @@
-# PiWire 2.2.0 Benutzerhandbuch
+# PiWire 2.3.0 Benutzerhandbuch
 
 [Zur Übersicht und zu den Downloads](../README.md) · [English](user-guide.md)
 
@@ -74,3 +74,8 @@ Beim Schließen oder Projektwechsel fragt PiWire nach ungespeicherten Änderunge
 ## 7. Sprache, Updates und Hilfe
 
 Unter **Einstellungen** wählst du Deutsch, Englisch oder die Systemsprache. Dort lässt sich auch die Prüfung auf GitHub-Releases beim Start konfigurieren. PiWire zeigt dir bei einem verfügbaren Update die passende Datei und die Installationsschritte. Die **PiWire-Hilfe** in der Menüleiste oder über **?** im Editor enthält den Schnellstart, die Leitungsbearbeitung und die wichtigsten Tastenkürzel.
+
+
+## 8. GPIO- und Gleichstromsimulation
+
+Wechsle zu **Simulation**, um Pythoncode gegen deine Schaltung auszuführen. Du kannst Pythondateien öffnen und speichern, Taster bedienen und elektrische Werte ablesen. Python und ngspice werden mitgeliefert. Die [Simulationsanleitung](simulation.md) beschreibt die unterstützten Modelle und Grenzen auf Englisch.
