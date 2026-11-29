@@ -1,5 +1,6 @@
 import json
 import os
+import re
 from pathlib import Path
 import subprocess
 import sys
@@ -86,6 +87,21 @@ class Programs(unittest.TestCase):
         self.wait(lambda r,c:r['measurements'][1]['current']>.001)
         self.host.action('switch',dict(part='button',closed=False))
         self.wait(lambda r,c:abs(r['measurements'][1]['current'])<.00001)
+    def test_bundled_traffic_light_program(self):
+        with tempfile.TemporaryDirectory() as directory:
+            target=Path(directory)/'traffic-light.json'
+            subprocess.run(['node',str(ROOT/'tests/topology.cjs'),str(target)],check=True,capture_output=True)
+            drawing=json.loads(target.read_text())
+        source=(ROOT.parent/'web/simulation.js').read_text()
+        code=re.search(r'const simulationDefaultCode=`(.*?)`;',source,re.S)[1]
+        self.host.start(dict(circuit=drawing,code=code))
+        self.wait(lambda r,c:'Ready' in c)
+        button=next(p['id'] for p in drawing['parts'] if p['model']=='button')
+        leds=[p['id'] for p in drawing['parts'] if p['model']=='led']
+        self.host.action('switch',dict(part=button,closed=True))
+        result=self.wait(lambda r,c:next(m['current'] for m in r['measurements'] if m['id']==leds[0])>.001)
+        self.assertLess(abs(next(m['current'] for m in result['measurements'] if m['id']==leds[2])),.00001)
+
     def test_python_exception(self):
         self.host.start(dict(circuit=self.drawing,code='raise ValueError("useful error")'))
         self.wait(lambda r,c:r['state']=='error' and 'useful error' in c)

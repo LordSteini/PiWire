@@ -28,6 +28,19 @@ source=Path(shutil.which('ngspice')).resolve()
 shutil.copy2(source,runtime/'ngspice')
 libs=runtime/'libs';libs.mkdir(exist_ok=True)
 seen={}
+licenses=runtime/'licenses'
+licenses.mkdir(exist_ok=True)
+
+def preserve_notices(prefix):
+    destination=licenses/prefix.parent.name
+    destination.mkdir(exist_ok=True)
+    for candidate in prefix.rglob('*'):
+        if candidate.is_file() and candidate.name.upper().startswith(('COPYING','LICENSE','COPYRIGHT','AUTHORS','NOTICE')):
+            relative=candidate.relative_to(prefix)
+            target=destination/relative
+            target.parent.mkdir(parents=True,exist_ok=True)
+            shutil.copy2(candidate,target)
+
 
 def relocate(binary,is_executable=False):
     subprocess.run(['chmod','u+w',str(binary)],check=True)
@@ -42,6 +55,9 @@ def relocate(binary,is_executable=False):
         seen[name]=original
         if fresh:
             shutil.copy2(original,destination)
+            # Homebrew libraries live under Cellar/<package>/<version>/lib.
+            cellar=next((p for p in original.parents if p.parent.parent.name=='Cellar'),None)
+            if cellar:preserve_notices(cellar)
             relocate(destination)
         replacement=('@loader_path/libs/' if is_executable else '@loader_path/')+name
         subprocess.run(['install_name_tool','-change',dependency,replacement,str(binary)],check=True)
