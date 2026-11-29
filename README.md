@@ -28,6 +28,8 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 
 ## Features
 
+- **Offline simulation.** Switch between Draw and Simulation, run Python with GPIO Zero or the RPi.GPIO adapter, and interact with buttons and switches. Python and ngspice are included.
+- **Live electrical readings.** Inspect GPIO states and component voltage, current and power, with basic overload warnings. Open/save Python files or keep code inside the project.
 - **GPIO layout.** Choose physical header pins individually or as ranges. The editor shows GPIO and alternate-function labels and aligns terminals to the grid.
 - **Routing and junctions.** Connect terminals, place corners on the grid, drag wire segments or corner handles, and connect to an existing wire to create a junction. Shift-click starts from an existing wire. Automatic routing looks for separate tracks and uses a gap to mark unconnected crossings.
 - **Component editing.** Use 34 built-in templates including resistors, LEDs, passive parts, relays, switches, power sources, test instruments, and GPIO modules. Resistance appears inside the symbol. Customize LED colors and hide component names or values independently.
@@ -42,7 +44,7 @@ Simulation uses simplified electrical models. The reference for pinouts and elec
 
 Switch to Simulation to run Python, press buttons in the schematic and inspect GPIO states and voltage/current/power. Python and ngspice are bundled. [Instructions, supported APIs and model limits](docs/simulation.md).
 
-Version 2.3.0 is a release candidate until its draft is published. The versioned links above become public on publication.
+PiWire 2.3.0 is available for Windows, macOS and Linux. Downloads are public and do not require a GitHub account. The release packages passed automated cross-platform checks and were also tested by the maintainer on Ubuntu, macOS and Windows 11.
 
 ## Build from source
 
