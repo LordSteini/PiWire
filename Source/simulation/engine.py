@@ -34,7 +34,7 @@ def read_raw(text):
     header, data = text.split('Values:',1)
     if re.search(r'Flags:\s*complex',header):
         raise ValueError('Expected real operating-point data')
-    names = [line.split()[1].lower() for line in header.split('Variables:',1)[1].strip().splitlines()]
+    names = [line.split()[1].lower() for line in header.rsplit('Variables:',1)[1].strip().splitlines()]
     values = data.split()
     if len(values)!=len(names)+1 or values[0]!='0':
         raise ValueError('Incomplete ngspice operating point')

@@ -24,7 +24,7 @@ class Validation(unittest.TestCase):
         for value in ['1\n.control\nquit','NaN','1e999','1 ohm junk']:
             with self.assertRaises(ValueError):number(value,r'(?:Ω|ohm|Ohm)')
     def test_raw(self):
-        raw='Flags: real\nVariables:\n 0 v(1) voltage\n 1 i(vprobe0) current\nValues:\n0 5.0\n 0.005\n'
+        raw='No. Variables: 2\nNo. Points: 1\nFlags: real\nVariables:\n 0 v(1) voltage\n 1 i(vprobe0) current\nValues:\n0 5.0\n 0.005\n'
         self.assertEqual(read_raw(raw)['vprobe0#branch'],.005)
     def test_invalid_topology(self):
         with self.assertRaises(ValueError):Circuit(circuit([part('bad','resistor',[1,999],'1k')],2))
