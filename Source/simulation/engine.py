@@ -134,7 +134,7 @@ class Circuit:
         if not command:raise RuntimeError('ngspice is missing. Install ngspice or set PIWIRE_NGSPICE to its executable.')
         with tempfile.TemporaryDirectory(prefix='piwire-spice-') as directory:
             path=Path(directory);(path/'circuit.cir').write_text(netlist)
-            completed=subprocess.run([command,'-b','circuit.cir'],cwd=path,capture_output=True,text=True,timeout=5)
+            completed=subprocess.run([command,'-n','-b','circuit.cir'],cwd=path,capture_output=True,text=True,timeout=5)
             raw=path/'result.raw'
             if completed.returncode or not raw.is_file():
                 raise RuntimeError('ngspice could not solve this circuit: '+(completed.stderr+completed.stdout)[-1800:])

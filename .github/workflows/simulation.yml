@@ -44,8 +44,18 @@ jobs:
       - run: python -m unittest discover -s Source/simulation/tests -v
         env:
           PIWIRE_REQUIRE_NGSPICE: '1'
+      - run: python3 Source/simulation/stage_macos.py
+      - name: Verify the staged runtime
+        run: |
+          export PIWIRE_NGSPICE="$PWD/Source/simulation/runtime/ngspice"
+          export PIWIRE_REQUIRE_NGSPICE=1
+          Source/simulation/runtime/python/bin/python3 -m unittest discover -s Source/simulation/tests -v
       - run: python3 Source/build.py mac-dev simulation
+      - name: Package the test app
+        run: |
+          codesign --force --deep --sign - "Source/build/mac-dev-simulation/PiWire Test Simulation.app"
+          ditto -c -k --sequesterRsrc --keepParent "Source/build/mac-dev-simulation/PiWire Test Simulation.app" PiWire-Simulation-macOS-preview.zip
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-simulation-mac-developer-preview
-          path: Source/build/mac-dev-simulation/
+          name: PiWire-simulation-mac-preview
+          path: PiWire-Simulation-macOS-preview.zip

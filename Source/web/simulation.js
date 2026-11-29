@@ -2,7 +2,7 @@
 let simulationMode=false, simulationBusy=false, simulationTimer=null, simulationState=null, simulationEpoch=0;
 const simulationMutationActions=new Set(['undo','redo','duplicate','deletePart','deleteWire','rotate','apply','autoRoute','renameProject','renamePart','symbols','toggleParts','toggleInspector']);
 const simulationDefaultCode=`from gpiozero import LED, Button
-from signal import pause
+from time import sleep
 
 red = LED(17)
 yellow = LED(27)
@@ -22,7 +22,8 @@ button.when_pressed = crossing
 button.when_released = normal
 normal()
 print("Ready — press the button in the circuit")
-pause()
+while True:
+    sleep(1)
 `;
 function simulationCall(action,payload={}) { return native('simulation',{action,payload}); }
 function simulationLog(text) {
@@ -189,7 +190,7 @@ window.addEventListener('keydown',event=>{
 window.paintSimulation=simulationPaint;
 window.exitSimulationForProject=()=>{
   clearTimeout(simulationTimer);simulationEpoch++;
-  simulationCall('stop').catch(()=>{});
+  if(simulationMode||simulationState)simulationCall('stop').catch(()=>{});
   simulationMode=false;simulationState=null;heldSimulationButton=null;
   document.body.classList.remove('simulation-mode');$('simulationPane').hidden=true;
   $('drawingMode').setAttribute('aria-pressed','true');$('simulateMode').setAttribute('aria-pressed','false');

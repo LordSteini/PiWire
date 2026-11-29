@@ -7,7 +7,7 @@ class SimulationHost {
   request(action,data={}) {
     if(!this.process) {
       const root=path.join(__dirname,'simulation');
-      const bundled=path.join(root,'runtime',process.platform==='win32'?'python.exe':'python3');
+      const bundled=path.join(root,'runtime',process.platform==='win32'?'python.exe':'python/bin/python3');
       const python=process.env.PIWIRE_PYTHON||(fs.existsSync(bundled)?bundled:process.platform==='win32'?'python':'python3');
       const child=spawn(python,['-u',path.join(root,'host.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
       this.process=child;

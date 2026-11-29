@@ -4,7 +4,7 @@ PiWire now has separate **Draw** and **Simulation** modes. Simulation opens a Py
 
 ## Development setup
 
-This is a development preview, not a published release. The desktop bridge works in the native macOS app and Electron builds on Windows/Linux. The current preview requires **Python 3.10+**, **ngspice**, and the packages in `Source/simulation/requirements.txt`:
+This is a development preview, not a published release. The desktop bridge works in the native macOS app and Electron builds on Windows/Linux. The macOS CI preview stages Python, ngspice, GPIO Zero and their dependency notices into the app for the runner architecture. Source builds and Windows/Linux currently require **Python 3.10+**, **ngspice**, and the packages in `Source/simulation/requirements.txt`:
 
 ```sh
 python3 -m pip install -r Source/simulation/requirements.txt
@@ -14,7 +14,7 @@ brew install ngspice
 sudo apt install ngspice
 ```
 
-On Windows, install Python and the ngspice executable, then place them on PATH. `PIWIRE_PYTHON` selects a Python executable; `PIWIRE_NGSPICE` selects the ngspice executable. The desktop hosts also recognize staged runtimes under `Source/simulation/runtime/`. Build scripts copy the simulation service and staged dependencies into the app. Dependency bundling for release packages remains separate from the editor implementation.
+On Windows, install Python and the ngspice executable, then place them on PATH. `PIWIRE_PYTHON` selects a Python executable; `PIWIRE_NGSPICE` selects the ngspice executable. The desktop hosts also recognize staged runtimes under `Source/simulation/runtime/`. Build scripts copy the simulation service and staged dependencies into the app. `stage_macos.py` stages the standalone Python archive with a pinned SHA-256 and relocates ngspice and its non-system dynamic libraries. This preview is architecture-specific even though the native Swift host is universal. Cross-platform release bundling remains future work.
 
 ```sh
 cd Source

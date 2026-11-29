@@ -27,7 +27,7 @@ final class SimulationHost {
 
     private func start() throws {
         let root = Bundle.main.resourceURL!.appendingPathComponent("simulation")
-        let bundled = root.appendingPathComponent("runtime/python3").path
+        let bundled = root.appendingPathComponent("runtime/python/bin/python3").path
         let environment = ProcessInfo.processInfo.environment
         let python = environment["PIWIRE_PYTHON"] ?? ([bundled, "/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"].first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/python3")
         let child = Process(), stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
