@@ -1,6 +1,7 @@
 'use strict';
 
 const messages = {
+  "SVG exportieren": "Export SVG",
   "Pythoncode einfügen oder Beispiel laden": "Paste Python code or load an example",
   "Schaltung und Python simulieren": "Simulate circuits and Python",
   "Wechsle zu Simulation, füge Pythoncode ein oder lade ein Beispiel und klicke auf Starten. Taster lassen sich mit Maus, Leertaste oder Enter halten. Stoppen setzt GPIOs zurück. Code wird im Projekt gespeichert.": "Switch to Simulation, paste Python or load an example, then select Run. Hold buttons using the mouse, Space or Enter. Stop resets GPIOs. Code is saved in the project.",
