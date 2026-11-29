@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """Build PiWire 2: python3 build.py mac|mac-dev|windows|linux. No third-party Python packages."""
-import sys, pathlib, subprocess, shutil, urllib.request, zipfile, hashlib, plistlib, tempfile, re
+import sys, pathlib, subprocess, shutil, urllib.request, zipfile, hashlib, plistlib, tempfile, re, platform as host_platform
 base=pathlib.Path(__file__).resolve().parent
 platform=sys.argv[1] if len(sys.argv)>1 else 'mac'
 variant=sys.argv[2] if platform=='mac-dev' and len(sys.argv)>2 else ''
@@ -10,9 +10,11 @@ out=base/'build'/(platform+'-'+variant if variant else platform)
 out.mkdir(parents=True,exist_ok=True)
 if platform in ('mac','mac-dev'):
  development=platform=='mac-dev'
- runtime=base/'simulation/runtime'
- if not (runtime/'python/bin/python3').is_file() or not (runtime/'ngspice').is_file() or not (base/'simulation/vendor/gpiozero/__init__.py').is_file():
-  raise SystemExit('Simulation runtime is not staged. Run python3 simulation/stage_macos.py before building. App packages must include Python, ngspice and GPIO Zero.')
+ targets=['macos-'+host_platform.machine()] if development else ['macos-arm64','macos-x86_64']
+ for target in targets:
+  runtime=base/'simulation/runtime'/target
+  if not (runtime/'python/bin/python3').is_file() or not (runtime/'ngspice').is_file() or not (base/'simulation/vendor/gpiozero/__init__.py').is_file():
+   raise SystemExit('Incomplete bundled runtime for '+target+'. Stage runtimes with simulation/stage_runtime.py before building.')
  name=('PiWire Test'+(' '+variant.capitalize() if variant else '')) if development else 'PiWire'
  app=out/(name+'.app')/'Contents';(app/'MacOS').mkdir(parents=True,exist_ok=True);(app/'Resources').mkdir(exist_ok=True)
  thumbnail=app/'PlugIns/PiWireThumbnail.appex/Contents'
@@ -26,7 +28,10 @@ if platform in ('mac','mac-dev'):
  subprocess.run(['lipo','-create',str(out/'arm64'),str(out/'x86_64'),'-output',str(app/'MacOS/PiWire2')],check=True)
  shutil.copy(base/'Info.plist',app/'Info.plist');shutil.copy(base/'AppIcon.icns',app/'Resources/AppIcon.icns');shutil.copytree(base/'web',app/'Resources/web',dirs_exist_ok=True)
  shutil.copy(base/'packaging/PiWireDocument.icns',app/'Resources/PiWireDocument.icns')
- shutil.copytree(base/'simulation',app/'Resources/simulation',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','tests'))
+ shutil.rmtree(app/'Resources/simulation',ignore_errors=True)
+ shutil.copytree(base/'simulation',app/'Resources/simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
+ shutil.copy(base.parent/'LICENSE',app/'Resources/PiWire-LICENSE.txt')
+ shutil.copy(base.parent/'docs/simulation.md',app/'Resources/Simulation-Guide.md')
  info=plistlib.loads((app/'Info.plist').read_bytes())
  if development:
   identifier=info['CFBundleIdentifier']+'.local'+('.'+variant if variant else '')
@@ -72,6 +77,9 @@ if platform in ('mac','mac-dev'):
  print('Disk image:',image)
 
 elif platform in ['windows','linux']:
+ runtime=base/'simulation/runtime'/('windows-x86_64' if platform=='windows' else 'linux-x86_64')
+ python=runtime/('python/python.exe' if platform=='windows' else 'python/bin/python3')
+ if not python.is_file() or not (runtime/('ngspice.exe' if platform=='windows' else 'ngspice')).is_file():raise SystemExit('Incomplete bundled runtime: '+str(runtime))
  target='win32-x64' if platform=='windows' else 'linux-x64';version='45.3.1';name=f'electron-v{version}-{target}.zip';url=f'https://github.com/electron/electron/releases/download/v{version}/'
  expected={'windows':'d92d1aa4700e3a7e7f174731f5086ebd9c21f9773e642b260160fe0a6ebe12d2','linux':'c61d44206f8bd533d30310840b5baaa7fd0e8421cd711b8d1f719a7a336cbce7'}[platform]
  archive=base/'build'/name
@@ -91,10 +99,13 @@ elif platform in ['windows','linux']:
  launcher='Diagnose-PiWire.cmd' if platform=='windows' else 'start-piwire.sh'
  shutil.copy2(base/'launchers'/launcher,out/launcher)
  shutil.copytree(base/'web',dest/'web',dirs_exist_ok=True)
- shutil.copytree(base/'simulation',dest/'simulation',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','tests'))
+ shutil.rmtree(dest/'simulation',ignore_errors=True)
+ shutil.copytree(base/'simulation',dest/'simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
+ shutil.copy(base.parent/'docs/simulation.md',out/'Simulation-Guide.md')
  old,new=('electron.exe','PiWire.exe') if platform=='windows' else ('electron','piwire')
  if (out/new).exists():(out/new).unlink()
  (out/old).rename(out/new)
+ subprocess.run([sys.executable,str(base/'simulation/check_bundle.py'),str(out)],check=True)
 else:raise SystemExit('Usage: python3 build.py mac|mac-dev|windows|linux')
 print('Built:',out)
 

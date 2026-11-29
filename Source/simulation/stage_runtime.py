@@ -55,6 +55,7 @@ def main():
         with tarfile.open(archive_path) as archive:archive.extractall(temporary,filter='data')
         source=temporary/'ngspice-47';prefix=temporary/'installed'
         env=os.environ.copy()
+        if sys.platform in ('linux','win32'):env['LDFLAGS']=env.get('LDFLAGS','')+' -static-libstdc++ -static-libgcc'
         if sys.platform=='darwin':
             env['MACOSX_DEPLOYMENT_TARGET']='13.0'
             env['CFLAGS']=env.get('CFLAGS','')+' -O2 -mmacosx-version-min=13.0'

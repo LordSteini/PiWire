@@ -14,8 +14,10 @@ function render(recalculate = true) {
   if (recalculate) wireRoutes = C.routes(project);
   const routes = drag?.preview ? wireRoutes.map((wire, index) => index === drag.wireIndex ? drag.preview : wire) : wireRoutes;
   const handleRadius = 5 * view.w / Math.max(1, $('canvas').clientWidth);
+  const focusedPart=document.activeElement?.closest?.('[data-part]')?.dataset.part;
   $('scene').innerHTML = C.svg(project, {content:true, selected:selection, routes, handleRadius});
   window.paintSimulation?.();
+  if(focusedPart)[...$('scene').querySelectorAll('[data-part]')].find(p=>p.dataset.part===focusedPart)?.focus({preventScroll:true});
   $('title').textContent = project.title || tr('Schaltplan');
   $('status').textContent = tr('Bauteile: {0} · Leitungen: {1}',project.parts.length,project.wires.length);
 }

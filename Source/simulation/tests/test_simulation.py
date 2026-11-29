@@ -87,6 +87,29 @@ class Programs(unittest.TestCase):
         self.wait(lambda r,c:r['measurements'][1]['current']>.001)
         self.host.action('switch',dict(part='button',closed=False))
         self.wait(lambda r,c:abs(r['measurements'][1]['current'])<.00001)
+    def test_pwm_gpio_state_and_unicode(self):
+        code='from gpiozero import PWMLED\nfrom time import sleep\nled=PWMLED(17,initial_value=.5)\nprint("Grün • ✓")\nwhile True: sleep(1)\n'
+        self.host.start(dict(circuit=self.drawing,code=code))
+        result=self.wait(lambda r,c:'Grün • ✓' in c)
+        pin=next(pin for pin in result['gpio'] if pin['bcm']==17)
+        self.assertEqual(pin['mode'],'out')
+        self.assertEqual(pin['dutyCycle'],.5)
+        self.assertLess(pin['voltage'],1.66)
+
+    def test_rpigpio_edge_callback(self):
+        code='import RPi.GPIO as GPIO\nfrom time import sleep\nGPIO.setmode(GPIO.BCM)\nGPIO.setup(17,GPIO.OUT)\nGPIO.setup(23,GPIO.IN,pull_up_down=GPIO.PUD_UP)\nGPIO.add_event_detect(23,GPIO.FALLING,callback=lambda channel: GPIO.output(17,1))\nprint("ready")\nwhile True: sleep(1)\n'
+        self.host.start(dict(circuit=self.drawing,code=code))
+        self.wait(lambda r,c:'ready' in c)
+        self.host.action('switch',dict(part='button',closed=True))
+        self.wait(lambda r,c:next(m['current'] for m in r['measurements'] if m['id']=='led')>.001)
+
+    def test_error_line_and_reset(self):
+        self.host.start(dict(circuit=self.drawing,code='x=1\nraise ValueError("line two")'))
+        result=self.wait(lambda r,c:r['state']=='error')
+        self.assertEqual(result['errorLine'],2)
+        self.host.stop()
+        self.assertIsNone(self.host.poll()['errorLine'])
+
     def test_bundled_traffic_light_program(self):
         with tempfile.TemporaryDirectory() as directory:
             target=Path(directory)/'traffic-light.json'

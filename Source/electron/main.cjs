@@ -111,6 +111,20 @@ app.whenReady().then(async () => {
 app.on('before-quit',()=>simulation.close());
 app.on('window-all-closed',()=>app.quit());
 ipcMain.handle('piwire',async(event,action,data={})=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error(label('Ungültiger Aufruf.', 'Invalid request.'));switch(action){
+case 'openPython': {
+  const source = await dialog.showOpenDialog(win,{filters:[{name:'Python',extensions:['py']}],properties:['openFile']});
+  if(source.canceled)return null;
+  const location=source.filePaths[0];
+  if((await fs.stat(location)).size>200000)throw Error(label('Pythondatei zu groß (max. 200 KB).','Python file is too large (max. 200 KB).'));
+  return {text:await fs.readFile(location,'utf8'),name:path.basename(location)};
+}
+case 'savePython': {
+  if(typeof data.text!=='string'||Buffer.byteLength(data.text)>200000)throw Error('Invalid Python program');
+  const target=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name||'program')+'.py',filters:[{name:'Python',extensions:['py']}]});
+  if(target.canceled)return false;
+  const temporary=target.filePath+'.tmp-'+process.pid;
+  await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
+}
 case 'simulation': {
   if (!['status','start','stop','poll','switch'].includes(data.action)) throw Error('Invalid simulation action');
   return simulation.request(data.action, data.payload || {});

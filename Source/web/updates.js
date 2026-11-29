@@ -59,6 +59,7 @@ function applyLanguage() {
   changed();
   inspect();
   renderSettings();
+  if(typeof simulationMode!=='undefined'&&simulationMode){simulationVisuals=null;simulationGPIOState=null;simulationResult({...simulationState,console:''});}
 }
 
 async function setPreferences(changes) {
@@ -222,3 +223,4 @@ async function downloadUpdate(asset) {
     [diskImage ? 'DMG öffnen' : 'Download anzeigen', () => native('showUpdate'), true],
   ]);
 }
+

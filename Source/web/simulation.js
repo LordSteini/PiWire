@@ -1,5 +1,6 @@
 'use strict';
 let simulationMode=false, simulationBusy=false, simulationTimer=null, simulationState=null, simulationEpoch=0;
+let simulationRunningCode=null,simulationVisuals=null,simulationGPIOState=null;
 const simulationMutationActions=new Set(['undo','redo','duplicate','deletePart','deleteWire','rotate','apply','autoRoute','renameProject','renamePart','symbols','toggleParts','toggleInspector']);
 const simulationDefaultCode=`from gpiozero import LED, Button
 from time import sleep
@@ -36,13 +37,13 @@ function simulationPaint() {
   if(!simulationMode||!simulationState)return;
   const measurements=new Map((simulationState.measurements||[]).map(m=>[m.id,m]));
   const warnings=new Set((simulationState.warnings||[]).map(w=>w.part));
-  const compiled=PiWireSimulation.compile(doc);
+  const compiled=simulationTopology??PiWireSimulation.compile(doc);
   for(const part of doc.parts) {
     const group=[...$('scene').querySelectorAll('[data-part]')].find(node=>node.dataset.part===part.id);
     if(!group)continue;
     const model=compiled.parts.find(p=>p.id===part.id)?.model;
     group.classList.toggle('simulation-unsupported',model==='none');
-    group.classList.toggle('simulation-warning',warnings.has(part.id));
+    group.classList.toggle('simulation-warning',warnings.has(part.id)||(part.kind==='pi'&&(simulationState.warnings||[]).some(w=>w.code==='gpio-overload')));
     const measurement=measurements.get(part.id);
     if(model==='led') {
       const brightness=Math.min(1,Math.max(0,(measurement?.current||0)/.008));
@@ -66,6 +67,10 @@ function simulationPaint() {
   }
 }
 function simulationResult(result) {
+  const newError=result.state==='error'&&(simulationState?.state!=='error'||simulationState?.errorLine!==result.errorLine);
+  const visual=JSON.stringify([result.measurements,result.nodes,result.switches,result.warnings]);
+  const repaint=visual!==simulationVisuals;
+  simulationVisuals=visual;
   simulationState=result;
   simulationLog(result.console);
   const labels={running:'Läuft',completed:'Beendet',idle:'Bereit',error:'Fehler'};
@@ -80,13 +85,29 @@ function simulationResult(result) {
     const part=doc.parts.find(p=>p.id===m.id);
     return `<tr><td>${C.esc(part?.name||'')}</td><td>${m.voltage.toFixed(2)}</td><td>${(m.current*1000).toFixed(2)}</td><td>${(m.power*1000).toFixed(2)}</td></tr>`;
   });
-  $('simulationMeasurements').innerHTML=rows.join('');
-  render(false);
+  if(repaint)$('simulationMeasurements').innerHTML=rows.join('');
+  const gpio=JSON.stringify(result.gpio||[]);
+  if(gpio!==simulationGPIOState){
+    simulationGPIOState=gpio;
+    $('simulationGPIO').innerHTML=(result.gpio||[]).map(pin=>`<tr><td>${pin.bcm}</td><td>${pin.physical}</td><td>${C.esc(tr(pin.mode==='out'?'Ausgang':'Eingang'))}</td><td>${pin.voltage.toFixed(2)}</td><td><span class="gpio-level ${pin.high?'high':'low'}">${pin.high?'HIGH':'LOW'}</span></td></tr>`).join('');
+  }
+  $('simulationStop').disabled=result.state!=='running';
+  const errorLine=Number.isInteger(result.errorLine)?result.errorLine:null;
+  $('simulationError').hidden=result.state!=='error';
+  $('simulationError').textContent=errorLine?tr('Programmfehler in Zeile {0}. Details stehen in der Konsole.',errorLine):tr('Programmfehler. Details stehen in der Konsole.');
+  if(newError&&errorLine&&simulationRunningCode===$('simulationCode').value){
+    const text=$('simulationCode'),lines=text.value.split('\n');
+    const offset=lines.slice(0,errorLine-1).reduce((n,line)=>n+line.length+1,0);
+    text.focus();text.setSelectionRange(offset,offset+(lines[errorLine-1]?.length||0));
+  }
+  simulationEditorStatus();
+  if(repaint)render(false);
 }
 async function simulationStop() {
   clearTimeout(simulationTimer);simulationTimer=null;simulationEpoch++;heldSimulationButton=null;
+  const epoch=simulationEpoch;
   const result=await simulationCall('stop');
-  if(simulationMode)simulationResult(result);
+  if(simulationMode&&epoch===simulationEpoch)simulationResult(result);
 }
 function simulationSchedule(epoch) {
   if(!simulationMode||epoch!==simulationEpoch)return;
@@ -110,9 +131,13 @@ async function simulationSetMode(enabled) {
     $('drawingMode').setAttribute('aria-pressed',String(!enabled));
     $('simulateMode').setAttribute('aria-pressed',String(enabled));
     for(const id of simulationMutationActions)$(id).disabled=enabled;
+    if(!enabled)changed();
     if(enabled) {
-      $('simulationCode').value=doc.simulation?.code??simulationDefaultCode;
-      if(!doc.simulation)simulationLog(tr('Das Beispielprogramm passt zur mitgelieferten Ampel.')+'\n');
+      $('simulationCode').value=doc.simulation?.code??'';
+      simulationRunningCode=null;simulationEditorStatus();
+      try{simulationTopology=PiWireSimulation.compile(doc);}catch(error){simulationTopology=null;simulationState=null;simulationLog(error.message+'\n');throw error;}
+      simulationState={measurements:[],switches:{},warnings:simulationTopology.parts.filter(p=>p.model==='none').map(p=>({code:'unsupported',part:p.id})),state:'idle'};
+      simulationResult(simulationState);
       try {
         const status=await simulationCall('status');
         $('simulationStatus').textContent=status.ngspice?tr('Bereit'):tr('ngspice fehlt');
@@ -131,16 +156,26 @@ $('simulationStart').onclick=async()=>{
   try {
     await simulationStop();
     $('simulationConsole').textContent='';
-    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(doc),code:$('simulationCode').value});
-    simulationResult(result);simulationSchedule(simulationEpoch);
+    const epoch=simulationEpoch;
+    simulationRunningCode=$('simulationCode').value;
+    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(doc),code:simulationRunningCode});
+    if(epoch!==simulationEpoch)return;
+    simulationResult(result);simulationSchedule(epoch);
   }catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');}
   finally{simulationBusy=false;}
 };
 $('simulationStop').onclick=()=>simulationStop().catch(e=>simulationLog(e.message+'\n'));
-$('simulationReset').onclick=async()=>{try{await simulationStop();simulationState=null;$('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);}catch(e){simulationLog(e.message+'\n');}};
-$('simulationCode').oninput=()=>{if($('simulationCode').value.length>200000)return;doc.simulation={version:1,code:$('simulationCode').value};changed();};
+$('simulationReset').onclick=async()=>{try{await simulationStop();simulationState=null;simulationVisuals=null;simulationGPIOState=null;$('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);}catch(e){simulationLog(e.message+'\n');}};
+$('simulationCode').oninput=()=>{doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
 $('simulationCode').onkeydown=event=>{
-  if(event.key==='Tab'){event.preventDefault();const t=event.target;t.setRangeText('    ',t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));}
+  if(event.key==='Tab'){
+    event.preventDefault();const t=event.target;
+    t.setRangeText('    ',t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
+  }else if(event.key==='Enter'){
+    event.preventDefault();const t=event.target,before=t.value.slice(0,t.selectionStart),line=before.split('\n').at(-1);
+    const indent=/^\s*/.exec(line)[0]+(line.trimEnd().endsWith(':')?'    ':'');
+    t.setRangeText('\n'+indent,t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
+  }
 };
 // Capture before editor handlers: simulation never changes topology or routing.
 document.addEventListener('click',event=>{
@@ -191,9 +226,55 @@ window.paintSimulation=simulationPaint;
 window.exitSimulationForProject=()=>{
   clearTimeout(simulationTimer);simulationEpoch++;
   if(simulationMode||simulationState)simulationCall('stop').catch(()=>{});
-  simulationMode=false;simulationState=null;heldSimulationButton=null;
+  simulationMode=false;simulationState=null;heldSimulationButton=null;simulationVisuals=null;simulationGPIOState=null;simulationTopology=null;simulationRunningCode=null;
   document.body.classList.remove('simulation-mode');$('simulationPane').hidden=true;
   $('drawingMode').setAttribute('aria-pressed','true');$('simulateMode').setAttribute('aria-pressed','false');
   for(const id of simulationMutationActions)$(id).disabled=false;
-  $('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';
+  $('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';$('simulationGPIO').textContent='';$('simulationError').hidden=true;
 };
+
+let simulationTopology=null;
+function simulationEditorStatus(){
+  const editor=$('simulationCode'),before=editor.value.slice(0,editor.selectionStart),lines=before.split('\n');
+  $('simulationCursor').textContent=tr('Zeile {0}, Spalte {1}',lines.length,lines.at(-1).length+1);
+  $('simulationLineNumbers').textContent=Array.from({length:editor.value.split('\n').length},(_,i)=>i+1).join('\n');
+  $('simulationLineNumbers').scrollTop=editor.scrollTop;
+  const pending=simulationState?.state==='running'&&simulationRunningCode!==editor.value;
+  $('simulationCodeState').textContent=pending?tr('Änderungen werden beim nächsten Start übernommen.'):'';
+}
+$('simulationCode').addEventListener('keyup',simulationEditorStatus);
+$('simulationCode').addEventListener('click',simulationEditorStatus);
+$('simulationCode').addEventListener('scroll',()=>{$('simulationLineNumbers').scrollTop=$('simulationCode').scrollTop;});
+async function replaceSimulationCode(code){
+  if($('simulationCode').value&&$('simulationCode').value!==code&&!await native('confirm',{message:tr('Vorhandenen Pythoncode ersetzen?'),detail:tr('Speichere deinen Code vorher als Projekt oder Pythondatei.')}))return false;
+  checkpoint();$('simulationCode').value=code;$('simulationCode').dispatchEvent(new Event('input'));return true;
+}
+$('openPython').onclick=async()=>{try{const file=await native('openPython');if(file)await replaceSimulationCode(file.text.replace(/^\uFEFF/,''));}catch(e){toast(e.message);}};
+$('savePython').onclick=async()=>{try{if(await native('savePython',{text:$('simulationCode').value,name:doc.title}))toast(tr('Pythonprogramm gespeichert.'));}catch(e){toast(e.message);}};
+const simulationExamples={traffic:simulationDefaultCode,blink:`import RPi.GPIO as GPIO
+from time import sleep
+
+GPIO.setmode(GPIO.BCM)
+GPIO.setup(17, GPIO.OUT)
+
+try:
+    while True:
+        GPIO.output(17, GPIO.HIGH)
+        sleep(0.5)
+        GPIO.output(17, GPIO.LOW)
+        sleep(0.5)
+finally:
+    GPIO.cleanup()
+`,pwm:`from gpiozero import PWMLED
+from time import sleep
+
+led = PWMLED(17)
+while True:
+    for brightness in range(101):
+        led.value = brightness / 100
+        sleep(0.03)
+    for brightness in range(100, -1, -1):
+        led.value = brightness / 100
+        sleep(0.03)
+`};
+$('loadSimulationExample').onclick=async()=>{try{if(await replaceSimulationCode(simulationExamples[$('simulationExample').value]))simulationLog(tr('Beispiel geladen. Die GPIO-Nummern müssen zu deiner Schaltung passen.')+'\n');}catch(e){toast(e.message);}};

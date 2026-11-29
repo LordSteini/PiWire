@@ -42,11 +42,25 @@ jobs:
           msystem: MINGW64
           update: true
           install: make bison flex mingw-w64-x86_64-gcc mingw-w64-x86_64-python
-      - if: runner.os != 'Windows'
+      - uses: actions/cache/restore@v4
+        id: runtime-cache
+        with:
+          path: |
+            Source/simulation/runtime
+            Source/simulation/vendor
+          key: simulation-runtime-${{ matrix.target }}-${{ hashFiles('Source/simulation/stage_runtime.py', 'Source/simulation/python-runtimes.json', 'Source/simulation/requirements.txt') }}
+      - if: runner.os != 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'
         run: python3 Source/simulation/stage_runtime.py
-      - if: runner.os == 'Windows'
+      - if: runner.os == 'Windows' && steps.runtime-cache.outputs.cache-hit != 'true'
         shell: msys2 {0}
         run: python Source/simulation/stage_runtime.py
+      - uses: actions/cache/save@v4
+        if: steps.runtime-cache.outputs.cache-hit != 'true'
+        with:
+          path: |
+            Source/simulation/runtime
+            Source/simulation/vendor
+          key: ${{ steps.runtime-cache.outputs.cache-primary-key }}
       - name: Validate all bundled dependencies without system packages
         run: python Source/simulation/check_bundle.py Source/simulation
       - name: Validate editor and electrical integration
@@ -60,6 +74,13 @@ jobs:
             python_runtime="Source/simulation/runtime/${{ matrix.target }}/python/bin/python3"
           fi
           PIWIRE_REQUIRE_NGSPICE=1 "$python_runtime" -m unittest discover -s Source/simulation/tests -v
+      - name: Build and test the real editor
+        if: runner.os == 'Linux'
+        shell: bash
+        run: |
+          python3 Source/build.py linux
+          npm install --prefix Source/build/ui-tests playwright@1.56.1
+          NODE_PATH="$PWD/Source/build/ui-tests/node_modules" xvfb-run -a node Source/simulation/tests/ui.cjs Source/build/linux/piwire
       - name: Archive native runtime
         shell: bash
         run: tar -czf runtime-${{ matrix.target }}.tar.gz -C Source/simulation runtime/${{ matrix.target }} vendor

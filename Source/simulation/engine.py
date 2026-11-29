@@ -139,7 +139,7 @@ class Circuit:
             self.warnings=previous_warnings
             return self.snapshot()
         command=executable()
-        if not command:raise RuntimeError('ngspice is missing. Install ngspice or set PIWIRE_NGSPICE to its executable.')
+        if not command:raise RuntimeError('The bundled ngspice runtime is missing. Reinstall the complete PiWire package.')
         with tempfile.TemporaryDirectory(prefix='piwire-spice-') as directory:
             path=Path(directory);(path/'circuit.cir').write_text(netlist)
             completed=subprocess.run([command,'-n','-b','circuit.cir'],cwd=path,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=5,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
@@ -168,12 +168,21 @@ class Circuit:
             if part['model']=='pi':
                 for pin,node in zip(part['pins'],part['nodes']):
                     if pin in PHYSICAL:inputs[str(PHYSICAL[pin])]=self.voltage(node)>=1.65
-        return {'measurements':self.measurements,'inputs':inputs,'warnings':self.warnings,
+        gpio_rows=[]
+        visible={}
+        for part in self.parts:
+            if part['model']=='pi':visible.update({PHYSICAL[p]:n for p,n in zip(part['pins'],part['nodes']) if p in PHYSICAL})
+        for pin in sorted(set(visible)|set(self.gpio)):
+            state=self.gpio.get(pin,{'mode':'in','pull':'off','value':0})
+            voltage=self.voltage(visible[pin]) if pin in visible else 3.3*state['value'] if state['mode']=='out' else 0
+            gpio_rows.append({'bcm':pin,'physical':next(p for p,bcm in PHYSICAL.items() if bcm==pin),'mode':state['mode'],'pull':state['pull'],'voltage':voltage,'high':voltage>=1.65,'dutyCycle':state['value'] if state['mode']=='out' else None})
+        return {'gpio':gpio_rows,'measurements':self.measurements,'inputs':inputs,'warnings':self.warnings,
                 'nodes':{str(n):self.voltage(n) for n in range(self.node_count)},'switches':dict(self.switches)}
 
     def gpio_request(self,request):
         pin=request.get('pin')
         if type(pin)!=int or pin not in PHYSICAL.values():raise ValueError('Unknown BCM GPIO')
+        if not any(p['model']=='pi' for p in self.parts):raise ValueError('GPIO code requires a Raspberry Pi in the circuit')
         state=self.gpio.setdefault(pin,{'mode':'in','pull':'off','value':0})
         if request['op']=='configure':
             if request.get('mode') not in ('in','out') or request.get('pull','off') not in ('up','down','off'):raise ValueError('Invalid GPIO configuration')

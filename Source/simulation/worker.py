@@ -52,7 +52,10 @@ def main():
         if error.code not in (None,0):emit({'type':'error','text':f'Program exited: {error.code}'})
         else:emit({'type':'done'})
     except BaseException:
-        emit({'type':'error','text':traceback.format_exc()})
+        error=sys.exception()
+        frames=traceback.extract_tb(error.__traceback__)
+        line=error.lineno if isinstance(error,SyntaxError) else next((frame.lineno for frame in reversed(frames) if frame.filename=='piwire_program.py'),None)
+        emit({'type':'error','text':traceback.format_exc(),'line':line})
 
 
 if __name__=='__main__':main()
