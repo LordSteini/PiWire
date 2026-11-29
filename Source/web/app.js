@@ -14,7 +14,10 @@ function render(recalculate = true) {
   if (recalculate) wireRoutes = C.routes(project);
   const routes = drag?.preview ? wireRoutes.map((wire, index) => index === drag.wireIndex ? drag.preview : wire) : wireRoutes;
   const handleRadius = 5 * view.w / Math.max(1, $('canvas').clientWidth);
+  const focusedPart=document.activeElement?.closest?.('[data-part]')?.dataset.part;
   $('scene').innerHTML = C.svg(project, {content:true, selected:selection, routes, handleRadius});
+  window.paintSimulation?.();
+  if(focusedPart)[...$('scene').querySelectorAll('[data-part]')].find(p=>p.dataset.part===focusedPart)?.focus({preventScroll:true});
   $('title').textContent = project.title || tr('Schaltplan');
   $('status').textContent = tr('Bauteile: {0} · Leitungen: {1}',project.parts.length,project.wires.length);
 }
@@ -65,6 +68,8 @@ function inspect() {
   $('emptyInspector').hidden = !!(part || wire);
   if (wire) $('wireColor').value = wire.color;
   if (!part) return;
+  $('simulationModelLabel').hidden=part.kind!=='custom'||part.pins.length!==2;
+  $('simulationModel').value=part.simulationModel??'none';
   const raspberry = part.kind === 'pi';
   const editablePins = !part.symbol && C.moduleKind(part.kind);
   $('partName').value = part.name;
@@ -302,7 +307,7 @@ window.componentClipboard = command => {
   }
   return true;
 };
-$('apply').onclick=async()=>{let p=doc.parts.find(p=>p.id===selected);if(!p)return;let name=$('partName').value.trim(),value=$('partValue').value;if(!name)return toast(tr('Bitte einen Namen eingeben.'));let newPins=[];if(p.kind==='pi'){for(let piece of $('partPins').value.split(',')){piece=piece.trim();if(/^\d+-\d+$/.test(piece)){let[a,b]=piece.split('-').map(Number);if(a>b||b-a>39)return toast(tr('Ungültiger Pinbereich.'));for(let i=a;i<=b;i++)newPins.push(i)}else if(/^\d+$/.test(piece))newPins.push(Number(piece));else return toast(tr('Pins als Zahlen oder Bereich angeben.'))}newPins=[...new Set(newPins)];if(!newPins.length||newPins.some(n=>n<1||n>40))return toast(tr('Pins müssen zwischen 1 und 40 liegen.'))}else if(p.symbol)newPins=p.pins;else newPins=$('partPins').value.split(',').map(s=>s.trim()).filter(Boolean);if(p.kind!=='pi'&&!p.symbol&&(!newPins.length||newPins.length>40||newPins.some(s=>s.length>80)))return toast(tr('1 bis 40 Anschlüsse mit maximal 80 Zeichen.'));let old=p.kind==='pi'?p.piPins:p.pins,modified=JSON.stringify(old)!==JSON.stringify(newPins),connected=doc.wires.some(w=>w.a.part===p.id||w.b.part===p.id);if(modified&&connected&&p.kind!=='pi'){let r=await native('confirm',{message:tr('Anschlüsse ändern?'),detail:tr('Vorhandene Leitungen dieses Bauteils werden entfernt.')});if(!r)return;}checkpoint();p.name=name;p.value=value;if(p.kind==='pi'){p.piPins=newPins;doc.wires=doc.wires.filter(w=>!(w.a.part===p.id&&!newPins.includes(Number(w.a.pin)))&&!(w.b.part===p.id&&!newPins.includes(Number(w.b.pin))))}else if(modified){p.pins=newPins;doc.wires=doc.wires.filter(w=>w.a.part!==p.id&&w.b.part!==p.id)}cancelWire();changed();inspect()};
+$('apply').onclick=async()=>{let p=doc.parts.find(p=>p.id===selected);if(!p)return;let name=$('partName').value.trim(),value=$('partValue').value;if(!name)return toast(tr('Bitte einen Namen eingeben.'));let newPins=[];if(p.kind==='pi'){for(let piece of $('partPins').value.split(',')){piece=piece.trim();if(/^\d+-\d+$/.test(piece)){let[a,b]=piece.split('-').map(Number);if(a>b||b-a>39)return toast(tr('Ungültiger Pinbereich.'));for(let i=a;i<=b;i++)newPins.push(i)}else if(/^\d+$/.test(piece))newPins.push(Number(piece));else return toast(tr('Pins als Zahlen oder Bereich angeben.'))}newPins=[...new Set(newPins)];if(!newPins.length||newPins.some(n=>n<1||n>40))return toast(tr('Pins müssen zwischen 1 und 40 liegen.'))}else if(p.symbol)newPins=p.pins;else newPins=$('partPins').value.split(',').map(s=>s.trim()).filter(Boolean);if(p.kind!=='pi'&&!p.symbol&&(!newPins.length||newPins.length>40||newPins.some(s=>s.length>80)))return toast(tr('1 bis 40 Anschlüsse mit maximal 80 Zeichen.'));let old=p.kind==='pi'?p.piPins:p.pins,modified=JSON.stringify(old)!==JSON.stringify(newPins),connected=doc.wires.some(w=>w.a.part===p.id||w.b.part===p.id);if(modified&&connected&&p.kind!=='pi'){let r=await native('confirm',{message:tr('Anschlüsse ändern?'),detail:tr('Vorhandene Leitungen dieses Bauteils werden entfernt.')});if(!r)return;}checkpoint();if(p.kind==='custom'&&p.pins.length===2)p.simulationModel=$('simulationModel').value;p.name=name;p.value=value;if(p.kind==='pi'){p.piPins=newPins;doc.wires=doc.wires.filter(w=>!(w.a.part===p.id&&!newPins.includes(Number(w.a.pin)))&&!(w.b.part===p.id&&!newPins.includes(Number(w.b.pin))))}else if(modified){p.pins=newPins;doc.wires=doc.wires.filter(w=>w.a.part!==p.id&&w.b.part!==p.id)}cancelWire();changed();inspect()};
 $('rotate').onclick=rotate;$('duplicate').onclick=duplicate;$('deletePart').onclick=$('deleteWire').onclick=remove;
 $('wireColor').onchange=()=>{let w=doc.wires.find(w=>w.id===selected);if(w){checkpoint();w.color=$('wireColor').value;changed()}};$('autoRoute').onclick=()=>{let w=doc.wires.find(w=>w.id===selected);if(w){checkpoint();w.bends=[];delete w.manual;changed()}};
 function undoAction(){if(!undo.length)return;redo.push(JSON.stringify(doc));doc=JSON.parse(undo.pop());selected=null;cancelWire();changed();inspect()}
@@ -400,6 +405,7 @@ function projectAction(action) {
 }
 
 function showProject(project) {
+  window.exitSimulationForProject?.();
   doc = project;
   saved = JSON.stringify(doc);
   undo = [];
@@ -451,3 +457,4 @@ window.menuAction=action=>{
   $(action)?.click();
 };
 new ResizeObserver(()=>{setView();render(false)}).observe($('stage'));palette();changed();inspect();requestAnimationFrame(fit);
+

@@ -1,42 +1,24 @@
-PiWire 2.2.0
+PiWire 2.3.0 — GPIO schematics and DC simulation
 
-GET STARTED
-Open PiWire to follow the seven-step traffic-light introduction. Use Esc or
-End tour at any step. Choose Settings > Start introduction to replay it.
-On later starts, PiWire opens a new schematic with all 40 Raspberry Pi pins.
+PiWire works offline. Python, ngspice, GPIO Zero and their notices are included.
+Do not separate the app's internal runtime files from the application.
 
-MACOS
-Open the universal DMG and drag PiWire into Applications. Launch it there.
-PiWire requires macOS 13 or later and supports Apple Silicon and Intel.
-A double-click on a .piwire file opens the app assigned to it in Finder.
-Finder can show the circuit thumbnail when Show icon preview is enabled.
+First circuit
+1. Draw a circuit or open Beispiel-Ampel.piwire.
+2. Switch from Draw to Simulation.
+3. Paste Python, open a UTF-8 .py file or insert an example.
+4. Select Run. Hold buttons using the mouse, Space or Enter.
+5. Inspect GPIO states and voltage/current/power readings.
+6. Stop resets the virtual GPIOs. Return to Draw to change wiring.
 
-WINDOWS
-Extract the entire ZIP and open PiWire.exe. Keep the files together.
-If it does not start, run Diagnose-PiWire.cmd in the extracted folder.
-The log is saved to %TEMP%\PiWire-Start.log.
+Python is saved inside the .piwire project. Save Python exports a .py file.
+Programs never run automatically when a project opens. Only run trusted code:
+Python runs locally with your user permissions, not inside a security sandbox.
 
-LINUX
-Extract the TAR.GZ. From a graphical session, run ./start-piwire.sh as your
-regular user. Electron requires the Chromium runtime libraries and sandbox
-support for your distribution. To capture a startup log, run:
+This release supports GPIO and simplified DC circuits. PWM is averaged voltage.
+I2C/SPI/UART peripherals, transient circuits and full Raspberry Pi OS emulation
+are not supported. Unsupported components are dimmed and listed. Read the
+included Simulation-Guide.md or the repository's docs/simulation.md for details.
 
-    ./start-piwire.sh --enable-logging > piwire-start.log 2>&1
-
-DRAW AND SHARE
-Choose components from the palette. Click two terminals to connect them.
-Click the grid while drawing to place a corner. Select a wire to reveal its
-corner handles. Click an existing wire to create a junction, or Shift-click
-it to start from there. Component names, labels, and LED colors are editable
-in Properties. Click the project title to rename the schematic.
-
-Use File > Save As for an editable .piwire project, A4 PDF, or scalable SVG.
-Choose Custom symbols to draw templates and share them as .piwire-symbol.
-PDF and SVG exports use monochrome drawing lines.
-
-EXAMPLES AND HELP
-Open Beispiel-Ampel.piwire for the traffic light or Beispiel-LED.piwire for
-a smaller circuit. PiWire Help includes the quick start and shortcuts.
-
-English user guide: https://github.com/LordSteini/PiWire/blob/main/docs/user-guide.md
-German quick start: START-HIER.txt
+Project, PDF and SVG workflows remain available. Source: github.com/LordSteini/PiWire
+PiWire is MIT licensed; bundled dependencies retain their respective licenses.

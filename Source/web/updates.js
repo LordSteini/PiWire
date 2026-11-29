@@ -2,8 +2,8 @@
 
 const packages = {
   mac: ['macOS-universal.dmg', 'macOS-universal.zip'],
-  windows: ['Windows-x64.zip'],
-  linux: ['Linux-x64.tar.gz'],
+  windows: ['Windows-x64-Setup.exe', 'Windows-x64.msi', 'Windows-x64.zip'],
+  linux: ['Linux-x64.deb', 'Linux-x64.AppImage', 'Linux-x64.tar.gz'],
 };
 
 function parseVersion(input) {
@@ -23,8 +23,9 @@ function newerVersion(current, release) {
   return false;
 }
 
-function findPackage(release, platform) {
-  for (const suffix of packages[platform] ?? []) {
+function findPackage(release, platform, format) {
+  const suffixes=platform==='linux'&&format==='appimage'?['Linux-x64.AppImage',...packages.linux]:packages[platform]??[];
+  for (const suffix of suffixes) {
     const name = 'PiWire-' + parseVersion(release.tag_name).join('.') + '-' + suffix;
     const asset = release.assets.find(item => item.name === name);
     if (asset) return asset.name;
@@ -59,6 +60,7 @@ function applyLanguage() {
   changed();
   inspect();
   renderSettings();
+  if(typeof simulationMode!=='undefined'&&simulationMode){simulationVisuals=null;simulationGPIOState=null;simulationResult({...simulationState,console:''});}
 }
 
 async function setPreferences(changes) {
@@ -179,7 +181,7 @@ async function checkForUpdate() {
 }
 
 function offerUpdate(release, version) {
-  const asset = findPackage(release, preferences.platform);
+  const asset = findPackage(release, preferences.platform, preferences.packageFormat);
   const details = tr('Installierte Version: {0}', preferences.version);
   updatePrompt(tr('PiWire {0} ist verfügbar', version),
     asset ? details : details + ' · ' + tr('Für diese Plattform ist kein passendes Paket hinterlegt.'), [
@@ -210,8 +212,8 @@ async function downloadUpdate(asset) {
   const instructions = {
     mac: diskImage ? 'Öffne das DMG, beende PiWire und ziehe die neue App in „Programme“. Bestätige „Ersetzen“, wenn Finder danach fragt. Starte danach die neue App.' :
       'Entpacke das ZIP-Archiv, beende PiWire und öffne die neue App.',
-    windows: 'Entpacke das gesamte ZIP-Archiv, beende PiWire und öffne PiWire.exe im neuen Ordner.',
-    linux: 'Entpacke das Archiv, beende PiWire und starte im neuen Ordner ./start-piwire.sh.',
+    windows: asset.endsWith('.exe')||asset.endsWith('.msi')?'Beende PiWire und führe den heruntergeladenen Installer aus.':'Entpacke das gesamte ZIP-Archiv, beende PiWire und öffne PiWire.exe im neuen Ordner.',
+    linux: asset.endsWith('.deb')?'Beende PiWire und öffne das DEB-Paket mit deiner Softwareverwaltung.':asset.endsWith('.AppImage')?'Beende PiWire und öffne das neue AppImage.':'Entpacke das Archiv, beende PiWire und starte im neuen Ordner ./start-piwire.sh.',
   };
   updatePrompt('Update ist bereit', tr(instructions[preferences.platform]), [
     ['Schließen', closeUpdatePrompt],
@@ -222,3 +224,4 @@ async function downloadUpdate(asset) {
     [diskImage ? 'DMG öffnen' : 'Download anzeigen', () => native('showUpdate'), true],
   ]);
 }
+

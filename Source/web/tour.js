@@ -41,6 +41,7 @@ const tourSteps = [
 
 function startTour(firstLaunch = false) {
   if (tourPreview) return;
+  window.exitSimulationForProject?.();
   const example = C.tourExample();
   if (firstLaunch) showProject(example);
   const panes = [document.querySelector('.editor-toolbar'), $('partsPane'), $('inspector'), $('stage')];
@@ -109,3 +110,4 @@ $('restartTour').onclick = () => {
   startTour();
   native('preferences', {tourSeen:true}).catch(() => {});
 };
+

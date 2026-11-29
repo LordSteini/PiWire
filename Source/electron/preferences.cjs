@@ -55,7 +55,9 @@ function preferences(changes = {}) {
     systemLanguage,
     version: app.getVersion(),
     platform: process.platform === 'win32' ? 'windows' : 'linux',
+    packageFormat:process.platform==='linux'&&process.env.APPIMAGE?'appimage':'deb',
   };
 }
 
 module.exports = {preferences};
+

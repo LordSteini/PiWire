@@ -109,3 +109,13 @@ tourRoutes.forEach((route, index) => {
   assert.equal(C.overlapLength(route, tourRoutes.slice(0, index)), 0);
 });
 console.log('PASS: first-start example, bundled traffic light, routed branches and 40-pin blank project');
+
+
+const updates=require('./web/updates.js');
+const release={tag_name:'v2.3.0',assets:['Windows-x64-Setup.exe','Linux-x64.deb','Linux-x64.AppImage','macOS-universal.dmg'].map(suffix=>({name:'PiWire-2.3.0-'+suffix}))};
+assert.equal(updates.findPackage(release,'windows'),'PiWire-2.3.0-Windows-x64-Setup.exe');
+assert.equal(updates.findPackage(release,'linux'),'PiWire-2.3.0-Linux-x64.deb');
+assert.equal(updates.findPackage(release,'linux','appimage'),'PiWire-2.3.0-Linux-x64.AppImage');
+assert.equal(updates.findPackage(release,'mac'),'PiWire-2.3.0-macOS-universal.dmg');
+assert.equal(updates.findPackage({tag_name:'v2.2.0',assets:[{name:'PiWire-2.2.0-Windows-x64.zip'}]},'windows'),'PiWire-2.2.0-Windows-x64.zip');
+console.log('PASS: native installer update selection, AppImage preference and legacy compatibility');

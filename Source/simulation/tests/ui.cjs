@@ -1,0 +1,68 @@
+// Run against the actual packaged Electron app, with its bundled Python/ngspice.
+const { _electron: electron }=require('playwright');
+const assert=require('node:assert/strict');
+const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
+(async()=>{
+  const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'piwire-ui-'));
+  const executablePath=path.resolve(process.argv[2]);
+  const application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home')}});
+  try{
+    const page=await application.firstWindow(),errors=[];
+    page.on('pageerror',e=>errors.push(e.message));
+    await page.waitForSelector('#simulateMode');
+    await page.waitForFunction(()=>typeof preferences!=='undefined'&&preferences!==undefined);
+    if(await page.locator('#tourExit').isVisible())await page.locator('#tourExit').click();
+    await page.evaluate(()=>window.openExternalProject(JSON.stringify(C.tourExample())));
+    await page.locator('#simulateMode').click();
+    const editor=page.locator('#simulationCode');
+    await editor.fill('if True:');await editor.press('End');await editor.press('Enter');
+    assert.equal(await editor.inputValue(),'if True:\n    ','Python auto-indent');
+    await page.keyboard.press('Control+z');
+    await page.waitForFunction(()=>document.getElementById('simulationCode').value==='if True:');
+    await editor.fill('');
+    await page.locator('#loadSimulationExample').click();
+    await page.locator('#simulationStart').click();
+    await page.waitForFunction(()=>simulationState?.state==='running'&&simulationState.gpio?.some(p=>p.bcm===22&&p.high));
+    const button=await page.evaluate(()=>doc.parts.find(p=>p.kind==='button').id);
+    const target=page.locator(`[data-part="${button}"]`);
+    await target.focus();await page.keyboard.down('Space');
+    await page.waitForFunction(()=>simulationState.gpio.some(p=>p.bcm===17&&p.high)&&simulationState.gpio.some(p=>p.bcm===22&&!p.high));
+    assert.equal(await target.evaluate(e=>document.activeElement===e),true,'button focus survives rendering');
+    await page.keyboard.up('Space');
+    await page.waitForFunction(()=>simulationState.gpio.some(p=>p.bcm===22&&p.high));
+    const before=await page.evaluate(()=>doc.parts.length);
+    await page.keyboard.press('Control+d');
+    assert.equal(await page.evaluate(()=>doc.parts.length),before,'simulation cannot modify the schematic');
+    await page.locator('#simulationStop').click();
+    await page.waitForFunction(()=>simulationState?.state==='idle');
+    await page.locator('#simulationCode').fill('x=1\nraise ValueError("specific failure")');
+    await page.locator('#simulationStart').click();
+    await page.waitForFunction(()=>simulationState?.state==='error');
+    assert.equal(await page.locator('#simulationError').isVisible(),true);
+    assert.equal(await page.evaluate(()=>simulationState.errorLine),2);
+    const imported='print("Grün from file")\n';
+    const pythonFile=path.join(temporary,'import.py'),exportFile=path.join(temporary,'export.py');
+    fs.writeFileSync(pythonFile,imported,'utf8');
+    await application.evaluate(({dialog},file)=>{
+      dialog.showOpenDialog=async()=>({canceled:false,filePaths:[file]});
+      dialog.showMessageBox=async()=>({response:0});
+    },pythonFile);
+    await page.locator('#openPython').click();
+    await page.waitForFunction(expected=>document.getElementById('simulationCode').value===expected,imported);
+    await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},exportFile);
+    await page.locator('#savePython').click();
+    for(let i=0;i<50&&!fs.existsSync(exportFile);i++)await new Promise(resolve=>setTimeout(resolve,50));
+    assert.equal(fs.readFileSync(exportFile,'utf8'),imported,'Python import/export preserves UTF-8');
+    await page.locator('#simulationReset').click();
+    await page.locator('#drawingMode').click();
+    assert.equal(await page.locator('#simulationPane').isVisible(),false);
+    const persisted=await page.evaluate(()=>C.importDoc(JSON.parse(JSON.stringify(doc))).simulation.code);
+    assert.equal(persisted,imported);
+    const projectFile=path.join(temporary,'saved.piwire');
+    await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},projectFile);
+    await page.evaluate(()=>save());
+    assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).simulation.code,imported,'native project save persists code');
+    assert.deepEqual(errors,[]);
+    console.log('PASS: packaged editor, simulation mode, real Python, buttons, keyboard focus, GPIO display, errors, reset and code persistence');
+  }catch(error){const page=await application.firstWindow();console.error('UI diagnostics:',await page.evaluate(()=>({status:document.getElementById('simulationStatus').textContent,console:document.getElementById('simulationConsole').textContent,state:simulationState?.state,busy:simulationBusy,code:document.getElementById('simulationCode').value})).catch(()=>null));throw error;}finally{await application.evaluate(({app})=>app.exit(0)).catch(()=>{});await application.close().catch(()=>{});fs.rmSync(temporary,{recursive:true,force:true});}
+})().catch(error=>{console.error(error);process.exitCode=1;});

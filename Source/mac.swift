@@ -17,6 +17,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     private var pdfWeb: WKWebView?
     private var pdfRequest: (id: Int, destination: URL)?
     private let updates = ReleaseUpdates()
+    private let simulation = SimulationHost()
     private let defaults = UserDefaults.standard
     private let systemLanguage = Locale.preferredLanguages.first?.lowercased().hasPrefix("de") == true ? "de" : "en"
 
@@ -220,6 +221,29 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
     private func respond(to action: String, data: [String: Any], id: Int) async throws {
         switch action {
+        case "openPython":
+            let panel = NSOpenPanel()
+            panel.allowedContentTypes = [UTType(filenameExtension: "py") ?? .plainText]
+            panel.allowsMultipleSelection = false
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { reply(id); return }
+            let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
+            guard size <= 200_000 else { reply(id, error: text("Pythondatei zu groß (max. 200 KB).", "Python file is too large (max. 200 KB).")); return }
+            let code = try String(contentsOf: url, encoding: .utf8)
+            reply(id, ["text": code, "name": url.lastPathComponent])
+        case "savePython":
+            guard let code = data["text"] as? String, code.utf8.count <= 200_000 else { reply(id, error: "Invalid Python program"); return }
+            guard let destination = await savePanel(data["name"] as? String ?? "program", extension: "py") else { reply(id, false); return }
+            try code.write(to: destination, atomically: true, encoding: .utf8)
+            reply(id, true)
+        case "simulation":
+            guard let command = data["action"] as? String,
+                  ["status", "start", "stop", "poll", "switch"].contains(command) else {
+                reply(id, error: "Invalid simulation action")
+                return
+            }
+            simulation.request(command, data: data["payload"] as? [String: Any] ?? [:]) { [weak self] result, error in
+                self?.reply(id, result ?? NSNull(), error: error)
+            }
         case "preferences":
             reply(id, preferences(data))
         case "checkUpdate":
@@ -436,7 +460,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if allowClose { return .terminateNow }
+        if allowClose { simulation.close(); return .terminateNow }
         web?.evaluateJavaScript("window.requestClose()")
         return .terminateCancel
     }
@@ -451,3 +475,4 @@ struct PiWireApplication {
         app.run()
     }
 }
+

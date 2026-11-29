@@ -392,5 +392,9 @@
         }
       ]
     }
-  ]
+  ],
+  "simulation": {
+    "version": 1,
+    "code": "from gpiozero import LED, Button\nfrom time import sleep\n\nred = LED(17)\nyellow = LED(27)\ngreen = LED(22)\nbutton = Button(23)\n\ndef crossing():\n    green.off()\n    red.on()\n    print(\"Pedestrian button pressed\")\n\ndef normal():\n    red.off()\n    green.on()\n\nbutton.when_pressed = crossing\nbutton.when_released = normal\nnormal()\nprint(\"Ready — press the button in the circuit\")\nwhile True:\n    sleep(1)\n"
+  }
 }

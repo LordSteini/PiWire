@@ -1,2 +1,6 @@
 .DS_Store
 Source/build/
+
+Source/simulation/vendor/
+Source/simulation/runtime/
+__pycache__/
