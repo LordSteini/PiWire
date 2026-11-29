@@ -27,6 +27,11 @@ while True:
     sleep(1)
 `;
 function simulationCall(action,payload={}) { return native('simulation',{action,payload}); }
+function simulationControls(){
+  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython'])$(id).disabled=simulationBusy;
+  $('simulationStop').disabled=simulationBusy||simulationState?.state!=='running';
+}
+
 function simulationLog(text) {
   if(!text)return;
   const console=$('simulationConsole');
@@ -92,7 +97,7 @@ function simulationResult(result) {
     simulationGPIOState=gpio;
     $('simulationGPIO').innerHTML=(result.gpio||[]).map(pin=>`<tr><td>${pin.bcm}</td><td>${pin.physical}</td><td>${C.esc(tr(pin.mode==='out'?'Ausgang':'Eingang'))}</td><td>${pin.voltage.toFixed(2)}</td><td><span class="gpio-level ${pin.high?'high':'low'}">${pin.high?'HIGH':'LOW'}</span></td></tr>`).join('');
   }
-  $('simulationStop').disabled=result.state!=='running';
+  simulationControls();
   const errorLine=Number.isInteger(result.errorLine)?result.errorLine:null;
   $('simulationError').hidden=result.state!=='error';
   $('simulationError').textContent=errorLine?tr('Programmfehler in Zeile {0}. Details stehen in der Konsole.',errorLine):tr('Programmfehler. Details stehen in der Konsole.');
@@ -122,7 +127,7 @@ function simulationSchedule(epoch) {
 }
 async function simulationSetMode(enabled) {
   if(simulationBusy||enabled===simulationMode)return;
-  simulationBusy=true;
+  simulationBusy=true;simulationControls();
   try {
     if(tourPreview)finishTour();
     if(!enabled){try{await simulationStop();}catch(error){simulationLog(error.message+'\n');}}
@@ -139,6 +144,7 @@ async function simulationSetMode(enabled) {
       try{simulationTopology=PiWireSimulation.compile(doc);}catch(error){simulationTopology=null;simulationState=null;simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');throw error;}
       simulationState={measurements:[],switches:{},warnings:simulationTopology.parts.filter(p=>p.model==='none').map(p=>({code:'unsupported',part:p.id})),state:'idle'};
       simulationResult(simulationState);
+      $('simulationStatus').textContent=tr('Laufzeit wird geladen …');
       try {
         const status=await simulationCall('status');
         $('simulationStatus').textContent=status.ngspice?tr('Bereit'):tr('ngspice fehlt');
@@ -147,23 +153,24 @@ async function simulationSetMode(enabled) {
       } catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Laufzeit fehlt');}
     }
     setView();render(false);inspect();
-  } finally{simulationBusy=false;}
+  } finally{simulationBusy=false;simulationControls();}
 }
 $('drawingMode').onclick=()=>simulationSetMode(false).catch(e=>toast(e.message));
 $('simulateMode').onclick=()=>simulationSetMode(true).catch(e=>toast(e.message));
 $('simulationStart').onclick=async()=>{
   if(simulationBusy)return;
-  simulationBusy=true;
+  simulationBusy=true;simulationControls();
   try {
     await simulationStop();
     $('simulationConsole').textContent='';
     const epoch=simulationEpoch;
     simulationRunningCode=$('simulationCode').value;
+    $('simulationStatus').textContent=tr('Startet …');
     const result=await simulationCall('start',{circuit:PiWireSimulation.compile(doc),code:simulationRunningCode});
     if(epoch!==simulationEpoch)return;
     simulationResult(result);simulationSchedule(epoch);
   }catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');}
-  finally{simulationBusy=false;}
+  finally{simulationBusy=false;simulationControls();}
 };
 $('simulationStop').onclick=()=>simulationStop().catch(e=>simulationLog(e.message+'\n'));
 $('simulationReset').onclick=async()=>{try{await simulationStop();simulationState=null;simulationVisuals=null;simulationGPIOState=null;$('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);}catch(e){simulationLog(e.message+'\n');}};

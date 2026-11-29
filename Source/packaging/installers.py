@@ -14,6 +14,8 @@ SOURCE=Path(__file__).resolve().parents[1]
 VERSION=json.loads((SOURCE/'electron/package.json').read_text())['version']
 APPIMAGE_URL='https://github.com/AppImage/appimagetool/releases/download/1.9.1/appimagetool-x86_64.AppImage'
 APPIMAGE_SHA='ed4ce84f0d9caff66f50bcca6ff6f35aae54ce8135408b3fa33abfc3cb384eb0'
+RUNTIME_URL='https://github.com/AppImage/type2-runtime/releases/download/continuous/runtime-x86_64'
+RUNTIME_SHA='617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46'
 
 
 def windows(destination):
@@ -103,8 +105,13 @@ Description: Raspberry Pi GPIO schematic editor and DC simulator
             urllib.request.urlretrieve(APPIMAGE_URL,tool)
         if hashlib.sha256(tool.read_bytes()).hexdigest()!=APPIMAGE_SHA:raise RuntimeError('AppImage tool checksum mismatch')
         tool.chmod(0o755)
+        runtime=SOURCE/'build/appimage-runtime-x86_64'
+        if not runtime.exists() or hashlib.sha256(runtime.read_bytes()).hexdigest()!=RUNTIME_SHA:urllib.request.urlretrieve(RUNTIME_URL,runtime)
+        if hashlib.sha256(runtime.read_bytes()).hexdigest()!=RUNTIME_SHA:raise RuntimeError('AppImage runtime checksum mismatch')
+        shutil.copy2(SOURCE/'packaging/APPIMAGE-RUNTIME-LICENSE.txt',appdir/'usr/lib/piwire/AppImage-Runtime-LICENSE.txt')
+        (appdir/'usr/lib/piwire/AppImage-Runtime-Source.json').write_text(json.dumps({'source':'https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef','asset':RUNTIME_URL,'sha256':RUNTIME_SHA},indent=2))
         output=destination/f'PiWire-{VERSION}-Linux-x64.AppImage'
-        subprocess.run([str(tool),'--appimage-extract-and-run',str(appdir),str(output)],env={**os.environ,'ARCH':'x86_64'},check=True);output.chmod(0o755);outputs.append(output)
+        subprocess.run([str(tool),'--appimage-extract-and-run','--runtime-file',str(runtime),str(appdir),str(output)],env={**os.environ,'ARCH':'x86_64'},check=True);output.chmod(0o755);outputs.append(output)
     return outputs
 
 

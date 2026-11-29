@@ -58,5 +58,5 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).simulation.code,imported,'native project save persists code');
     assert.deepEqual(errors,[]);
     console.log('PASS: packaged editor, simulation mode, real Python, buttons, keyboard focus, GPIO display, errors, reset and code persistence');
-  }finally{await application.evaluate(({app})=>app.exit(0)).catch(()=>{});await application.close().catch(()=>{});fs.rmSync(temporary,{recursive:true,force:true});}
+  }catch(error){const page=await application.firstWindow();console.error('UI diagnostics:',await page.evaluate(()=>({status:document.getElementById('simulationStatus').textContent,console:document.getElementById('simulationConsole').textContent,state:simulationState?.state,busy:simulationBusy,code:document.getElementById('simulationCode').value})).catch(()=>null));throw error;}finally{await application.evaluate(({app})=>app.exit(0)).catch(()=>{});await application.close().catch(()=>{});fs.rmSync(temporary,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});
