@@ -48,6 +48,7 @@ def main():
         python_path=runtime/('python/python.exe' if os.name=='nt' else 'python/bin/python3')
         spice_path=runtime/('ngspice.exe' if os.name=='nt' else 'ngspice')
         if info.get('target')==key and info.get('python')==python_spec and info.get('ngspice',{}).get('sha256')==NGSPICE_SHA and info.get('ngspice',{}).get('configure')==FLAGS and python_path.is_file() and spice_path.is_file() and (ROOT/'vendor/gpiozero/__init__.py').is_file():
+            if os.name=='nt':bundle_windows_dlls(spice_path,runtime)
             print('Reusing verified runtime sources/build:',key)
             return
     cache=ROOT.parent/'build/downloads';cache.mkdir(parents=True,exist_ok=True)
@@ -102,7 +103,7 @@ def bundle_windows_dlls(executable,destination,seen=None):
     for name in re.findall(r'DLL Name:\s*(\S+)',output):
         if name.lower() in seen:continue
         seen.add(name.lower())
-        resolved=shutil.which(name)
+        resolved=next((str(Path(folder)/name) for folder in os.get_exec_path() if (Path(folder)/name).is_file()),None)
         if resolved and 'mingw' in resolved.lower():
             copied=destination/Path(resolved).name;shutil.copy2(resolved,copied)
             bundle_windows_dlls(copied,destination,seen)

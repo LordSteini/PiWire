@@ -145,7 +145,7 @@ class Circuit:
             completed=subprocess.run([command,'-n','-b','circuit.cir'],cwd=path,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=5,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             raw=path/'result.raw'
             if completed.returncode or not raw.is_file():
-                raise RuntimeError('ngspice could not solve this circuit: '+(completed.stderr+completed.stdout)[-1800:])
+                raise RuntimeError(f'ngspice could not solve this circuit (exit {completed.returncode & 0xffffffff:#x}): '+(completed.stderr+completed.stdout)[-1800:])
             self.values=read_raw(raw.read_text())
         self.measurements=[]
         for part,probe,a,b in measurements:
