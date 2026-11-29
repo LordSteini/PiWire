@@ -18,6 +18,15 @@ RUNTIME_URL='https://github.com/AppImage/type2-runtime/releases/download/continu
 RUNTIME_SHA='617aa77314d57c8b8e4fae9c3f0b35af7b30d5529cb69e98f64f92510ed98a46'
 
 
+def download_verified(url,destination,digest):
+    if destination.is_file() and hashlib.sha256(destination.read_bytes()).hexdigest()==digest:return
+    temporary=destination.with_suffix(destination.suffix+'.part')
+    request=urllib.request.Request(url,headers={'User-Agent':'PiWire-build'})
+    with urllib.request.urlopen(request,timeout=90) as response,temporary.open('wb') as file:shutil.copyfileobj(response,file)
+    if hashlib.sha256(temporary.read_bytes()).hexdigest()!=digest:raise RuntimeError('Checksum mismatch: '+destination.name)
+    temporary.replace(destination)
+
+
 def windows(destination):
     from PIL import Image
     application=SOURCE/'build/windows'
@@ -101,13 +110,10 @@ Description: Raspberry Pi GPIO schematic editor and DC simulator
         shutil.copy2(icon,appdir/'piwire.png');(appdir/'.DirIcon').symlink_to('piwire.png')
         launcher=appdir/'AppRun';launcher.write_text('#!/bin/sh\nAPPDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport APPDIR\nexec "$APPDIR/usr/lib/piwire/piwire" "$@"\n');launcher.chmod(0o755)
         tool=SOURCE/'build/appimagetool-x86_64.AppImage'
-        if not tool.exists() or hashlib.sha256(tool.read_bytes()).hexdigest()!=APPIMAGE_SHA:
-            urllib.request.urlretrieve(APPIMAGE_URL,tool)
-        if hashlib.sha256(tool.read_bytes()).hexdigest()!=APPIMAGE_SHA:raise RuntimeError('AppImage tool checksum mismatch')
+        download_verified(APPIMAGE_URL,tool,APPIMAGE_SHA)
         tool.chmod(0o755)
         runtime=SOURCE/'build/appimage-runtime-x86_64'
-        if not runtime.exists() or hashlib.sha256(runtime.read_bytes()).hexdigest()!=RUNTIME_SHA:urllib.request.urlretrieve(RUNTIME_URL,runtime)
-        if hashlib.sha256(runtime.read_bytes()).hexdigest()!=RUNTIME_SHA:raise RuntimeError('AppImage runtime checksum mismatch')
+        download_verified(RUNTIME_URL,runtime,RUNTIME_SHA)
         shutil.copy2(SOURCE/'packaging/APPIMAGE-RUNTIME-LICENSE.txt',appdir/'usr/lib/piwire/AppImage-Runtime-LICENSE.txt')
         (appdir/'usr/lib/piwire/AppImage-Runtime-Source.json').write_text(json.dumps({'source':'https://github.com/AppImage/type2-runtime/tree/fedfad51acc2860b2916a1eef32ba4a500ff31ef','asset':RUNTIME_URL,'sha256':RUNTIME_SHA},indent=2))
         output=destination/f'PiWire-{VERSION}-Linux-x64.AppImage'

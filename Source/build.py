@@ -52,6 +52,7 @@ if platform in ('mac','mac-dev'):
  shutil.copy(base/'web/core.js',thumbnail/'Resources/core.js')
  subprocess.run(['lipo','-create',str(out/'thumbnail-arm64'),str(out/'thumbnail-x86_64'),
                  '-output',str(thumbnail/'MacOS/PiWireThumbnail')],check=True)
+ subprocess.run(['xattr','-cr',str(app.parent)],check=True)
  subprocess.run(['codesign','--force','--sign','-','--entitlements',
                  str(base/'packaging/thumbnail-entitlements.plist'),str(thumbnail.parent)],check=True)
  subprocess.run(['codesign','--force','--deep','--sign','-',str(app.parent)],check=True)
@@ -66,14 +67,13 @@ if platform in ('mac','mac-dev'):
   temp=pathlib.Path(temp)
   stage=temp/'image'
   stage.mkdir()
-  subprocess.run(['ditto',str(app.parent),str(stage/'PiWire.app')],check=True)
+  subprocess.run(['ditto','--norsrc','--noextattr','--noacl',str(app.parent),str(stage/'PiWire.app')],check=True)
+  subprocess.run(['xattr','-cr',str(stage/'PiWire.app')],check=True)
+  subprocess.run(['codesign','--verify','--deep','--strict',str(stage/'PiWire.app')],check=True)
   (stage/'Applications').symlink_to('/Applications',target_is_directory=True)
   shutil.copyfile(base/'packaging/layout.dsstore',stage/'.DS_Store')
   shutil.copyfile(base/'packaging/background.png',stage/'.background.png')
-  hybrid=temp/'hybrid.dmg'
-  subprocess.run(['hdiutil','makehybrid','-hfs','-hfs-volume-name','PiWire',
-                  '-hfs-openfolder',str(stage),'-o',str(hybrid),str(stage)],check=True)
-  subprocess.run(['hdiutil','convert',str(hybrid),'-format','UDZO','-ov','-o',str(image)],check=True)
+  subprocess.run(['hdiutil','create','-srcfolder',str(stage),'-volname','PiWire','-fs','HFS+','-format','UDZO','-ov','-o',str(image)],check=True)
  print('Disk image:',image)
 
 elif platform in ['windows','linux']:

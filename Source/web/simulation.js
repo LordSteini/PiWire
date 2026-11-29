@@ -175,14 +175,28 @@ $('simulationStart').onclick=async()=>{
 $('simulationStop').onclick=()=>simulationStop().catch(e=>simulationLog(e.message+'\n'));
 $('simulationReset').onclick=async()=>{try{await simulationStop();simulationState=null;simulationVisuals=null;simulationGPIOState=null;$('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);}catch(e){simulationLog(e.message+'\n');}};
 $('simulationCode').oninput=()=>{doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
+function insertSimulationText(text){
+  const editor=$('simulationCode');editor.focus();
+  if(!document.execCommand('insertText',false,text)){
+    editor.setRangeText(text,editor.selectionStart,editor.selectionEnd,'end');
+  }
+  if(doc.simulation?.code!==editor.value)editor.dispatchEvent(new Event('input'));
+}
 $('simulationCode').onkeydown=event=>{
+  const editor=event.target;
   if(event.key==='Tab'){
-    event.preventDefault();const t=event.target;
-    t.setRangeText('    ',t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
+    event.preventDefault();
+    if(editor.selectionStart===editor.selectionEnd&&!event.shiftKey){insertSimulationText('    ');return;}
+    const start=editor.value.lastIndexOf('\n',editor.selectionStart-1)+1;
+    const last=editor.selectionEnd>editor.selectionStart&&editor.value[editor.selectionEnd-1]==='\n'?editor.selectionEnd-1:editor.selectionEnd;
+    const next=editor.value.indexOf('\n',last),end=next<0?editor.value.length:next;
+    const block=editor.value.slice(start,end);
+    const indented=block.split('\n').map(line=>event.shiftKey?line.replace(/^(?: {1,4}|\t)/,''):'    '+line).join('\n');
+    editor.setSelectionRange(start,end);insertSimulationText(indented);editor.setSelectionRange(start,start+indented.length);
   }else if(event.key==='Enter'){
-    event.preventDefault();const t=event.target,before=t.value.slice(0,t.selectionStart),line=before.split('\n').at(-1);
+    event.preventDefault();const line=editor.value.slice(0,editor.selectionStart).split('\n').at(-1);
     const indent=/^\s*/.exec(line)[0]+(line.trimEnd().endsWith(':')?'    ':'');
-    t.setRangeText('\n'+indent,t.selectionStart,t.selectionEnd,'end');t.dispatchEvent(new Event('input'));
+    insertSimulationText('\n'+indent);
   }
 };
 // Capture before editor handlers: simulation never changes topology or routing.
@@ -221,7 +235,7 @@ $('canvas').addEventListener('keydown',event=>{
 window.addEventListener('keyup',event=>{if([' ','Enter'].includes(event.key))releaseSimulationButton();},true);
 // Native menu and keyboard commands must obey the same mode restrictions.
 const drawingMenuAction=window.menuAction;
-window.menuAction=action=>{if(simulationMode&&simulationMutationActions.has(action))return;drawingMenuAction(action);};
+window.menuAction=action=>{if(['undo','redo'].includes(action)&&textInput(document.activeElement)){document.execCommand(action);if(document.activeElement.id==='simulationCode'&&doc.simulation?.code!==$('simulationCode').value)$('simulationCode').dispatchEvent(new Event('input'));return;}if(simulationMode&&simulationMutationActions.has(action))return;drawingMenuAction(action);};
 const drawingClipboard=window.componentClipboard;
 window.componentClipboard=command=>simulationMode&&!textInput(document.activeElement)?false:drawingClipboard(command);
 window.addEventListener('keydown',event=>{
