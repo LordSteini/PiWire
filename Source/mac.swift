@@ -17,6 +17,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     private var pdfWeb: WKWebView?
     private var pdfRequest: (id: Int, destination: URL)?
     private let updates = ReleaseUpdates()
+    private let simulation = SimulationHost()
     private let defaults = UserDefaults.standard
     private let systemLanguage = Locale.preferredLanguages.first?.lowercased().hasPrefix("de") == true ? "de" : "en"
 
@@ -220,6 +221,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
     private func respond(to action: String, data: [String: Any], id: Int) async throws {
         switch action {
+        case "simulation":
+            guard let command = data["action"] as? String,
+                  ["status", "start", "stop", "poll", "switch"].contains(command) else {
+                reply(id, error: "Invalid simulation action")
+                return
+            }
+            simulation.request(command, data: data["payload"] as? [String: Any] ?? [:]) { [weak self] result, error in
+                self?.reply(id, result ?? NSNull(), error: error)
+            }
         case "preferences":
             reply(id, preferences(data))
         case "checkUpdate":
@@ -436,7 +446,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if allowClose { return .terminateNow }
+        if allowClose { simulation.close(); return .terminateNow }
         web?.evaluateJavaScript("window.requestClose()")
         return .terminateCancel
     }
@@ -451,3 +461,4 @@ struct PiWireApplication {
         app.run()
     }
 }
+

@@ -38,6 +38,10 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 
 PiWire is a drawing tool. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
+## Simulation development preview
+
+The simulation branch adds a Python editor and ngspice-backed DC simulation. See [setup, supported GPIO APIs and electrical limits](docs/simulation.md). This preview is not included in the 2.2.0 downloads above.
+
 ## Build from source
 
 The shared editor lives in [`Source/web/`](Source/web/). macOS uses Swift and system WebKit. The Windows and Linux builds bundle a pinned Electron runtime.
@@ -53,3 +57,4 @@ python3 build.py linux
 The macOS build requires the Xcode Command Line Tools. `python3 build.py mac-dev` builds a separate local test app. Windows and Linux builds verify the Electron archive checksum. To stage release artifacts, run `python3 package.py <mac|windows|linux> ../release-assets` after each build.
 
 [MIT License](LICENSE)
+

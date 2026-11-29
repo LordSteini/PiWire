@@ -1,6 +1,33 @@
 'use strict';
 
 const messages = {
+  "Zeichnen": "Draw",
+  "Simulation": "Simulation",
+  "Bereit": "Ready",
+  "Läuft": "Running",
+  "Beendet": "Completed",
+  "Fehler": "Error",
+  "Starten": "Run",
+  "Stoppen": "Stop",
+  "Zurücksetzen": "Reset",
+  "Pythonprogramm": "Python program",
+  "Konsole": "Console",
+  "Messwerte": "Measurements",
+  "Bauteil": "Component",
+  "Simulationsmodell": "Simulation model",
+  "Nicht simuliert": "Not simulated",
+  "Anschluss 1: A/+ · Anschluss 2: K/−": "Terminal 1: A/+ · terminal 2: K/−",
+  "Nicht simuliert: {0}": "Not simulated: {0}",
+  "Überlastung: {0}": "Overload: {0}",
+  "GPIO {0}: Stromgrenze überschritten.": "GPIO {0}: current limit exceeded.",
+  "Code läuft lokal mit deinen Benutzerrechten. Nur vertrauenswürdigen Code starten.": "Code runs locally with your user permissions. Only run trusted code.",
+  "Gleichstrommodell · PWM als gemittelte Spannung · generische LED-Modelle": "DC model · PWM as averaged voltage · generic LED models",
+  "Das Beispielprogramm passt zur mitgelieferten Ampel.": "The example program matches the bundled traffic-light circuit.",
+  "ngspice fehlt": "ngspice missing",
+  "ngspice installieren oder PIWIRE_NGSPICE setzen.": "Install ngspice or set PIWIRE_NGSPICE.",
+  "gpiozero ist nicht installiert. RPi.GPIO ist verfügbar.": "gpiozero is not installed. RPi.GPIO is available.",
+  "Laufzeit fehlt": "Runtime missing",
+
   'Gelb': 'Yellow',
   'Grün': 'Green',
   'Fußgängertaster': 'Pedestrian button',
@@ -247,3 +274,4 @@ function localizeEditor(nextLanguage) {
     element.placeholder = tr(element.dataset.i18nPlaceholder) + ' …';
   }
 }
+

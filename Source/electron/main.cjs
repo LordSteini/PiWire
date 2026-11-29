@@ -1,5 +1,6 @@
 const {app,BrowserWindow,ipcMain,dialog,Menu,clipboard}=require('electron');const fs=require('node:fs/promises'),path=require('node:path');let win,file=null,pendingFile=null,allowClose=false;
 const updates = require('./updates.cjs');
+const simulation = new (require('./simulation.cjs').SimulationHost)();
 const {preferences} = require('./preferences.cjs');
 let activeLanguage = 'en';
 const label = (de, en) => activeLanguage === 'de' ? de : en;
@@ -107,8 +108,13 @@ app.whenReady().then(async () => {
 }).catch(error => {
   reportFailure(label('PiWire konnte nicht starten', 'PiWire could not start'), String(error));
 });
+app.on('before-quit',()=>simulation.close());
 app.on('window-all-closed',()=>app.quit());
 ipcMain.handle('piwire',async(event,action,data={})=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error(label('Ungültiger Aufruf.', 'Invalid request.'));switch(action){
+case 'simulation': {
+  if (!['status','start','stop','poll','switch'].includes(data.action)) throw Error('Invalid simulation action');
+  return simulation.request(data.action, data.payload || {});
+}
 case 'copyComponent': {
   if (typeof data.text !== 'string' || Buffer.byteLength(data.text) > 100_000) return false;
   clipboard.writeBuffer('de.piwire.component', Buffer.from(data.text));
@@ -173,3 +179,4 @@ case'unsaved':{let r=await dialog.showMessageBox(win,{type:'question',message:la
 case'close':allowClose=true;win.close();return true;
 case'export':{if(!['svg','pdf'].includes(data.type)||typeof data.svg!=='string'||data.svg.length>20_000_000)throw Error(label('Ungültiger Export.', 'Invalid export.'));let r=await dialog.showSaveDialog(win,{defaultPath:safeName(data.title)+'.'+data.type,filters:[{name:data.type.toUpperCase(),extensions:[data.type]}]});if(r.canceled)return false;if(data.type==='svg'){await fs.writeFile(r.filePath,data.svg);return true;}let print=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});try{let html=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>@page{size:A4;margin:0}html,body{margin:0;width:210mm;height:297mm;background:white}body{display:flex;align-items:center;justify-content:center}svg{width:190mm;height:277mm}</style>${data.svg}`;await print.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));let pdf=await print.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true,margins:{top:0,bottom:0,left:0,right:0}});await fs.writeFile(r.filePath,pdf);return true;}finally{print.destroy();}}
 default:throw Error(label('Unbekannte Aktion.', 'Unknown action.'));}});
+

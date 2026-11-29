@@ -1,0 +1,51 @@
+name: Test simulation preview
+on:
+  push:
+    branches: [feature/simulation]
+  pull_request:
+    paths: ['Source/**', '.github/workflows/simulation.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  electrical-and-python:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: sudo apt-get update && sudo apt-get install -y ngspice
+      - run: python -m pip install -r Source/simulation/requirements.txt
+      - run: node test.cjs && node simulation/tests/topology.cjs
+        working-directory: Source
+      - run: python -m unittest discover -s Source/simulation/tests -v
+        env:
+          PIWIRE_REQUIRE_NGSPICE: '1'
+  mac-preview:
+    runs-on: macos-15
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: brew install ngspice
+        env:
+          HOMEBREW_NO_AUTO_UPDATE: '1'
+      - run: python -m pip install -r Source/simulation/requirements.txt
+      - run: python -m unittest discover -s Source/simulation/tests -v
+        env:
+          PIWIRE_REQUIRE_NGSPICE: '1'
+      - run: python3 Source/build.py mac-dev simulation
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiWire-simulation-mac-developer-preview
+          path: Source/build/mac-dev-simulation/

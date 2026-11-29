@@ -16,13 +16,14 @@ if platform in ('mac','mac-dev'):
  (thumbnail/'MacOS').mkdir(parents=True,exist_ok=True)
  (thumbnail/'Resources').mkdir(exist_ok=True)
  for arch in ['arm64','x86_64']:
-  subprocess.run(['swiftc',str(base/'mac.swift'),str(base/'mac-updates.swift'),'-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0','-framework','Cocoa','-framework','WebKit','-o',str(out/arch)],check=True)
+  subprocess.run(['swiftc',str(base/'mac.swift'),str(base/'mac-updates.swift'),str(base/'mac-simulation.swift'),'-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0','-framework','Cocoa','-framework','WebKit','-o',str(out/arch)],check=True)
   subprocess.run(['swiftc','-parse-as-library','-module-name','PiWireThumbnail',str(base/'mac-thumbnail.swift'),
                   '-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0',
                   '-Xlinker','-e','-Xlinker','_NSExtensionMain','-o',str(out/('thumbnail-'+arch))],check=True)
  subprocess.run(['lipo','-create',str(out/'arm64'),str(out/'x86_64'),'-output',str(app/'MacOS/PiWire2')],check=True)
  shutil.copy(base/'Info.plist',app/'Info.plist');shutil.copy(base/'AppIcon.icns',app/'Resources/AppIcon.icns');shutil.copytree(base/'web',app/'Resources/web',dirs_exist_ok=True)
  shutil.copy(base/'packaging/PiWireDocument.icns',app/'Resources/PiWireDocument.icns')
+ shutil.copytree(base/'simulation',app/'Resources/simulation',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','tests'))
  info=plistlib.loads((app/'Info.plist').read_bytes())
  if development:
   identifier=info['CFBundleIdentifier']+'.local'+('.'+variant if variant else '')
@@ -86,8 +87,10 @@ elif platform in ['windows','linux']:
  launcher='Diagnose-PiWire.cmd' if platform=='windows' else 'start-piwire.sh'
  shutil.copy2(base/'launchers'/launcher,out/launcher)
  shutil.copytree(base/'web',dest/'web',dirs_exist_ok=True)
+ shutil.copytree(base/'simulation',dest/'simulation',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__','tests'))
  old,new=('electron.exe','PiWire.exe') if platform=='windows' else ('electron','piwire')
  if (out/new).exists():(out/new).unlink()
  (out/old).rename(out/new)
 else:raise SystemExit('Usage: python3 build.py mac|mac-dev|windows|linux')
 print('Built:',out)
+
