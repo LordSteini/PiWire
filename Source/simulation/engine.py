@@ -1,21 +1,29 @@
 """DC operating points from ngspice; never executes user-supplied SPICE text."""
 import math
+import platform
 import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 import tempfile
 
 PHYSICAL = {3:2,5:3,7:4,8:14,10:15,11:17,12:18,13:27,15:22,16:23,18:24,19:10,21:9,22:25,23:11,24:8,26:7,27:0,28:1,29:5,31:6,32:12,33:13,35:19,36:16,37:26,38:20,40:21}
 MODELS = {'none','pi','resistor','led','diode','switch','button','closedSwitch','changeover','ground','junction','supply','battery','voltmeter','ammeter'}
 
 
+def runtime_directory():
+    system={'darwin':'macos','win32':'windows','linux':'linux'}.get(sys.platform,sys.platform)
+    machine={'amd64':'x86_64','aarch64':'arm64'}.get(platform.machine().lower(),platform.machine().lower())
+    base=Path(__file__).parent/'runtime'
+    scoped=base/f'{system}-{machine}'
+    return scoped if scoped.is_dir() else base
+
+
 def executable():
-    bundled = Path(__file__).parent / 'runtime' / ('ngspice.exe' if os.name == 'nt' else 'ngspice')
-    configured = os.environ.get('PIWIRE_NGSPICE')
-    return configured or (str(bundled) if bundled.is_file() else shutil.which('ngspice')) or next(
-        (p for p in ['/opt/homebrew/bin/ngspice','/usr/local/bin/ngspice'] if Path(p).is_file()), None)
+    bundled=runtime_directory()/('ngspice.exe' if os.name=='nt' else 'ngspice')
+    return os.environ.get('PIWIRE_NGSPICE') or (str(bundled) if bundled.is_file() else shutil.which('ngspice'))
 
 
 def number(text, unit):
@@ -121,7 +129,7 @@ class Circuit:
             measurements.append((part,probe.lower(),a,b))
         for n in range(1,self.node_count):lines.append(f'Rleak{n} {n} 0 1e12')
         # A dummy load also makes empty and ground-only drawings valid circuits.
-        lines += ['Vdummy dummy 0 0','Rdummy dummy 0 1e12','.control','set filetype=ascii','op','write result.raw all','quit','.endc','.end']
+        lines += ['Vdummy dummy 0 0','Rdummy dummy 0 1e12','.control','set filetype=ascii','set no_mem_check','op','write result.raw all','quit','.endc','.end']
         return '\n'.join(lines)+'\n',measurements
 
     def solve(self):
@@ -134,7 +142,7 @@ class Circuit:
         if not command:raise RuntimeError('ngspice is missing. Install ngspice or set PIWIRE_NGSPICE to its executable.')
         with tempfile.TemporaryDirectory(prefix='piwire-spice-') as directory:
             path=Path(directory);(path/'circuit.cir').write_text(netlist)
-            completed=subprocess.run([command,'-n','-b','circuit.cir'],cwd=path,capture_output=True,text=True,timeout=5)
+            completed=subprocess.run([command,'-n','-b','circuit.cir'],cwd=path,capture_output=True,text=True,encoding='utf-8',errors='replace',timeout=5,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             raw=path/'result.raw'
             if completed.returncode or not raw.is_file():
                 raise RuntimeError('ngspice could not solve this circuit: '+(completed.stderr+completed.stdout)[-1800:])
@@ -155,7 +163,7 @@ class Circuit:
     def voltage(self,node):return 0.0 if node==0 else self.values.get(f'v({node})',0.0)
 
     def snapshot(self):
-        inputs={}
+        inputs={str(pin):bool(state['value']>=.5) for pin,state in self.gpio.items() if state['mode']=='out'}
         for part in self.parts:
             if part['model']=='pi':
                 for pin,node in zip(part['pins'],part['nodes']):

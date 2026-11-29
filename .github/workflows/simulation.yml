@@ -1,14 +1,31 @@
-name: Test simulation preview
+name: Validate simulation release
 on:
   pull_request:
-    paths: ['Source/**', '.github/workflows/simulation.yml']
+    paths: ['Source/**', '.github/workflows/**']
   workflow_dispatch:
 permissions:
   contents: read
+concurrency:
+  group: simulation-${{ github.ref }}
+  cancel-in-progress: true
+env:
+  PYTHONUTF8: '1'
 jobs:
-  electrical-and-python:
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
+  runtimes:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-22.04
+            target: linux-x86_64
+          - runner: macos-15
+            target: macos-arm64
+          - runner: macos-15-intel
+            target: macos-x86_64
+          - runner: windows-latest
+            target: windows-x86_64
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -17,46 +34,37 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y ngspice
-      - run: python -m pip install -r Source/simulation/requirements.txt
-      - run: node test.cjs && node simulation/tests/topology.cjs
-        working-directory: Source
-      - run: python -m unittest discover -s Source/simulation/tests -v
-        env:
-          PIWIRE_REQUIRE_NGSPICE: '1'
-  mac-preview:
-    runs-on: macos-15
-    timeout-minutes: 20
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y build-essential bison flex
+      - if: runner.os == 'Windows'
+        uses: msys2/setup-msys2@v2
         with:
-          python-version: '3.12'
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '22'
-      - run: brew install ngspice
-        env:
-          HOMEBREW_NO_AUTO_UPDATE: '1'
-      - run: python -m pip install -r Source/simulation/requirements.txt
-      - run: python -m unittest discover -s Source/simulation/tests -v
-        env:
-          PIWIRE_REQUIRE_NGSPICE: '1'
-      - run: python3 Source/simulation/stage_macos.py
-      - name: Verify the staged runtime
+          msystem: MINGW64
+          update: true
+          install: make bison flex mingw-w64-x86_64-gcc mingw-w64-x86_64-python
+      - if: runner.os != 'Windows'
+        run: python3 Source/simulation/stage_runtime.py
+      - if: runner.os == 'Windows'
+        shell: msys2 {0}
+        run: python Source/simulation/stage_runtime.py
+      - name: Validate all bundled dependencies without system packages
+        run: python Source/simulation/check_bundle.py Source/simulation
+      - name: Validate editor and electrical integration
+        shell: bash
         run: |
-          export PIWIRE_NGSPICE="$PWD/Source/simulation/runtime/ngspice"
-          export PIWIRE_REQUIRE_NGSPICE=1
-          Source/simulation/runtime/python/bin/python3 -m unittest discover -s Source/simulation/tests -v
-      - run: python3 Source/build.py mac-dev simulation
-      - name: Package the test app
-        run: |
-          codesign --force --deep --sign - "Source/build/mac-dev-simulation/PiWire Test Simulation.app"
-          ditto -c -k --sequesterRsrc --keepParent "Source/build/mac-dev-simulation/PiWire Test Simulation.app" PiWire-Simulation-macOS-preview.zip
-          mkdir -p "bundle-check/Folder With Spaces"
-          ditto -x -k PiWire-Simulation-macOS-preview.zip "bundle-check/Folder With Spaces"
-          python3 Source/simulation/check_bundle.py "bundle-check/Folder With Spaces/PiWire Test Simulation.app"
+          node Source/test.cjs
+          node Source/simulation/tests/topology.cjs
+          if [ "$RUNNER_OS" = Windows ]; then
+            python_runtime="Source/simulation/runtime/${{ matrix.target }}/python/python.exe"
+          else
+            python_runtime="Source/simulation/runtime/${{ matrix.target }}/python/bin/python3"
+          fi
+          PIWIRE_REQUIRE_NGSPICE=1 "$python_runtime" -m unittest discover -s Source/simulation/tests -v
+      - name: Archive native runtime
+        shell: bash
+        run: tar -czf runtime-${{ matrix.target }}.tar.gz -C Source/simulation runtime/${{ matrix.target }} vendor
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-simulation-mac-preview
-          path: PiWire-Simulation-macOS-preview.zip
+          name: runtime-${{ matrix.target }}
+          path: runtime-${{ matrix.target }}.tar.gz
+          retention-days: 7

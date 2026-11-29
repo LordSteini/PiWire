@@ -27,7 +27,12 @@ final class SimulationHost {
 
     private func start() throws {
         let root = Bundle.main.resourceURL!.appendingPathComponent("simulation")
-        let bundled = root.appendingPathComponent("runtime/python/bin/python3").path
+        #if arch(arm64)
+        let architecture = "arm64"
+        #else
+        let architecture = "x86_64"
+        #endif
+        let bundled = root.appendingPathComponent("runtime/macos-\(architecture)/python/bin/python3").path
         let environment = ProcessInfo.processInfo.environment
         let python = environment["PIWIRE_PYTHON"] ?? bundled
         guard FileManager.default.isExecutableFile(atPath: python) else {
@@ -36,6 +41,7 @@ final class SimulationHost {
         let child = Process(), stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         child.executableURL = URL(fileURLWithPath: python)
         child.arguments = ["-u", root.appendingPathComponent("host.py").path]
+        child.environment = environment.merging(["PYTHONUTF8": "1"]) { _, new in new }
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData

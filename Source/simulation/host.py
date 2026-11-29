@@ -40,7 +40,7 @@ class Host:
         self.stop()
         with self.lock:
             self.logs=[];self.circuit=Circuit(data['circuit']);self.circuit.solve()
-            self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,bufsize=1,start_new_session=os.name != 'nt')
+            self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,start_new_session=os.name != 'nt',creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             child=self.worker;generation=self.generation
             child.stdin.write(json.dumps({'code':code})+'\n');child.stdin.flush()
             self.state='running'

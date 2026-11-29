@@ -7,9 +7,11 @@ class SimulationHost {
   request(action,data={}) {
     if(!this.process) {
       const root=path.join(__dirname,'simulation');
-      const bundled=path.join(root,'runtime',process.platform==='win32'?'python.exe':'python/bin/python3');
-      const python=process.env.PIWIRE_PYTHON||(fs.existsSync(bundled)?bundled:process.platform==='win32'?'python':'python3');
-      const child=spawn(python,['-u',path.join(root,'host.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true});
+      const target=(process.platform==='win32'?'windows':'linux')+'-x86_64';
+      const bundled=path.join(root,'runtime',target,process.platform==='win32'?'python/python.exe':'python/bin/python3');
+      const python=process.env.PIWIRE_PYTHON||bundled;
+      if(!fs.existsSync(python))return Promise.reject(Error('The bundled simulation runtime is missing. Extract the complete PiWire package.'));
+      const child=spawn(python,['-u',path.join(root,'host.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:{...process.env,PYTHONUTF8:'1'}});
       this.process=child;
       let buffer='',diagnostics='';
       child.stderr.on('data',chunk=>{diagnostics=(diagnostics+chunk).slice(-3000);});
@@ -33,7 +35,7 @@ class SimulationHost {
       };
       child.on('error',fail);
       child.stdin.on('error',fail);
-      child.on('exit',code=>fail(diagnostics||`Python exited (${code}). Install Python 3 or set PIWIRE_PYTHON.`));
+      child.on('exit',code=>fail(diagnostics||`Bundled Python exited (${code}).`));
     }
     return new Promise((resolve,reject)=>{
       const id=++this.serial;

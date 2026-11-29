@@ -2,29 +2,41 @@
 import json
 import os
 from pathlib import Path
-import select
+import queue
+import threading
+import platform
+import tempfile
 import subprocess
 import sys
 import time
 
 
 def check(app):
-    simulation=Path(app).resolve()/'Contents/Resources/simulation'
-    python=simulation/'runtime/python/bin/python3'
-    ngspice=simulation/'runtime/ngspice'
+    base=Path(app).resolve()
+    simulation=base if (base/'host.py').is_file() else base/('Contents/Resources/simulation' if base.suffix=='.app' else 'resources/app/simulation')
+    machine={'amd64':'x86_64','aarch64':'arm64'}.get(platform.machine().lower(),platform.machine().lower())
+    system={'darwin':'macos','win32':'windows','linux':'linux'}[sys.platform]
+    runtime=simulation/'runtime'/f'{system}-{machine}'
+    python=runtime/('python/python.exe' if os.name=='nt' else 'python/bin/python3')
+    ngspice=runtime/('ngspice.exe' if os.name=='nt' else 'ngspice')
     if not python.is_file() or not ngspice.is_file():
         raise RuntimeError('The app must include both Python and ngspice')
     env={key:value for key,value in os.environ.items() if not key.startswith(('PIWIRE_','PYTHON','DYLD_'))}
-    env['PATH']='/usr/bin:/bin'
-    child=subprocess.Popen([str(python),'-u',str(simulation/'host.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,env=env,cwd='/tmp')
+    env['PATH']=str(Path(os.environ.get('SystemRoot','C:/Windows'))/'System32') if os.name=='nt' else '/usr/bin:/bin'
+    env['PYTHONUTF8']='1'
+    child=subprocess.Popen([str(python),'-u',str(simulation/'host.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',env=env,cwd=tempfile.gettempdir(),creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
     sequence=0
+    responses=queue.Queue()
+    def reader():
+        for line in child.stdout:responses.put(line)
+        responses.put(None)
+    threading.Thread(target=reader,daemon=True).start()
     def request(action,data=None):
         nonlocal sequence
         sequence+=1
         child.stdin.write(json.dumps(dict(id=sequence,action=action,data=data or {}))+'\n');child.stdin.flush()
-        ready,_,_=select.select([child.stdout],[],[],15)
-        if not ready:raise RuntimeError('Bundled service did not respond')
-        line=child.stdout.readline()
+        try:line=responses.get(timeout=15)
+        except queue.Empty:raise RuntimeError('Bundled service did not respond')
         if not line:raise RuntimeError('Bundled Python exited: '+child.stderr.read())
         response=json.loads(line)
         if response.get('error'):raise RuntimeError(response['error'])

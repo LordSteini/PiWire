@@ -80,7 +80,7 @@ class Programs(unittest.TestCase):
         self.host.start(dict(circuit=self.drawing,code='while True: pass'))
         self.host.stop();self.assertEqual(self.host.poll()['state'],'idle')
     def test_gpiozero_button_callback(self):
-        code='from gpiozero import LED, Button\nfrom signal import pause\nled=LED(17)\nbutton=Button(23)\nbutton.when_pressed=led.on\nbutton.when_released=led.off\nprint("ready")\npause()\n'
+        code='from gpiozero import LED, Button\nfrom time import sleep\nled=LED(17)\nbutton=Button(23)\nbutton.when_pressed=led.on\nbutton.when_released=led.off\nprint("ready")\nwhile True: sleep(1)\n'
         self.host.start(dict(circuit=self.drawing,code=code))
         self.wait(lambda r,c:'ready' in c)
         self.host.action('switch',dict(part='button',closed=True))
