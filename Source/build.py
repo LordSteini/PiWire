@@ -91,6 +91,7 @@ elif platform in ['windows','linux']:
    mode=info.external_attr>>16
    if mode and sys.platform!='win32':(out/info.filename).chmod(mode)
  dest=out/'resources/app';dest.mkdir(parents=True,exist_ok=True)
+ subprocess.run([sys.executable,str(base/'packaging/icons.py'),str(base/'AppIcon.icns'),str(dest/'AppIcon.png')],check=True)
  for p in (base/'electron').glob('*'):
   if p.suffix in ('.cjs', '.json'):shutil.copy2(p,dest/p.name)
  (out/'resources/default_app.asar').unlink(missing_ok=True)

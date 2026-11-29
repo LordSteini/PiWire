@@ -14,4 +14,6 @@ This is a deliberately scoped GPIO/DC release. It does not claim full Raspberry 
 
 The existing drawing, custom symbol, project, PDF and SVG workflows remain available. Existing version-2 project files can still be opened; projects may now also contain Python code and custom symbol model selections.
 
-Validation covers real electrical measurements, the bundled traffic-light code, input callbacks, GPIO numbering, PWM averages, errors, code persistence, infinite-loop termination and application-package dependency checks. Release-candidate installers are prepared separately after these checks pass.
+Validation covers real electrical measurements, the bundled traffic-light code, input callbacks, GPIO numbering, PWM averages, errors, code persistence, infinite-loop termination and application-package dependency checks. Native packages are provided as a single Windows installer EXE, Linux DEB/AppImage and universal macOS DMG. Python and ngspice are included on every platform. Windows install/uninstall, DEB installation, AppImage extraction and mounted-DMG runtime checks are part of the release pipeline.
+
+The macOS package is ad-hoc signed and the Windows installer is unsigned. Public distribution through GitHub therefore does not imply Apple notarization or a Windows publisher certificate.

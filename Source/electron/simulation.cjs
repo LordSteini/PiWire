@@ -11,7 +11,9 @@ class SimulationHost {
       const bundled=path.join(root,'runtime',target,process.platform==='win32'?'python/python.exe':'python/bin/python3');
       const python=process.env.PIWIRE_PYTHON||bundled;
       if(!fs.existsSync(python))return Promise.reject(Error('The bundled simulation runtime is missing. Extract the complete PiWire package.'));
-      const child=spawn(python,['-u',path.join(root,'host.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:{...process.env,PYTHONUTF8:'1'}});
+      const environment={...process.env,PYTHONUTF8:'1'};
+      delete environment.PYTHONHOME;delete environment.PYTHONPATH;environment.PYTHONDONTWRITEBYTECODE='1';
+      const child=spawn(python,['-u',path.join(root,'host.py')],{stdio:['pipe','pipe','pipe'],windowsHide:true,env:environment});
       this.process=child;
       let buffer='',diagnostics='';
       child.stderr.on('data',chunk=>{diagnostics=(diagnostics+chunk).slice(-3000);});

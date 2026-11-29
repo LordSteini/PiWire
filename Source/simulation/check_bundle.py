@@ -24,6 +24,7 @@ def check(app):
     env={key:value for key,value in os.environ.items() if not key.startswith(('PIWIRE_','PYTHON','DYLD_'))}
     env['PATH']=str(Path(os.environ.get('SystemRoot','C:/Windows'))/'System32') if os.name=='nt' else '/usr/bin:/bin'
     env['PYTHONUTF8']='1'
+    env['PYTHONDONTWRITEBYTECODE']='1'
     child=subprocess.Popen([str(python),'-u',str(simulation/'host.py')],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.PIPE,text=True,encoding='utf-8',env=env,cwd=tempfile.gettempdir(),creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
     sequence=0
     responses=queue.Queue()

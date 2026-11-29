@@ -1,6 +1,10 @@
 'use strict';
 
 const messages = {
+  "Beende PiWire und führe den heruntergeladenen Installer aus.": "Quit PiWire and run the downloaded installer.",
+  "Beende PiWire und öffne das DEB-Paket mit deiner Softwareverwaltung.": "Quit PiWire and open the DEB package with your software manager.",
+  "Beende PiWire und öffne das neue AppImage.": "Quit PiWire and open the new AppImage.",
+
   "SVG exportieren": "Export SVG",
   "Pythoncode einfügen oder Beispiel laden": "Paste Python code or load an example",
   "Schaltung und Python simulieren": "Simulate circuits and Python",

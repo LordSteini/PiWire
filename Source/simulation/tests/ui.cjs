@@ -5,11 +5,12 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 (async()=>{
   const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'piwire-ui-'));
   const executablePath=path.resolve(process.argv[2]);
-  const application=await electron.launch({executablePath,args:['--no-sandbox','--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1'}});
+  const application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home')}});
   try{
     const page=await application.firstWindow(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
     await page.waitForSelector('#simulateMode');
+    await page.waitForFunction(()=>typeof preferences!=='undefined'&&preferences!==undefined);
     if(await page.locator('#tourExit').isVisible())await page.locator('#tourExit').click();
     await page.evaluate(()=>window.openExternalProject(JSON.stringify(C.tourExample())));
     await page.locator('#simulateMode').click();

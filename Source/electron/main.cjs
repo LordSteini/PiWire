@@ -85,6 +85,7 @@ app.whenReady().then(async () => {
     minWidth: 1080,
     minHeight: 680,
     title: 'PiWire',
+    icon:path.join(__dirname,'AppIcon.png'),
     backgroundColor: '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),

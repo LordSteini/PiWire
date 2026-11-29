@@ -41,7 +41,11 @@ final class SimulationHost {
         let child = Process(), stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         child.executableURL = URL(fileURLWithPath: python)
         child.arguments = ["-u", root.appendingPathComponent("host.py").path]
-        child.environment = environment.merging(["PYTHONUTF8": "1"]) { _, new in new }
+        var runtimeEnvironment = environment.merging(["PYTHONUTF8": "1"]) { _, new in new }
+        runtimeEnvironment.removeValue(forKey: "PYTHONHOME")
+        runtimeEnvironment.removeValue(forKey: "PYTHONPATH")
+        runtimeEnvironment["PYTHONDONTWRITEBYTECODE"] = "1"
+        child.environment = runtimeEnvironment
         child.standardInput = stdin; child.standardOutput = stdout; child.standardError = stderr
         stdout.fileHandleForReading.readabilityHandler = { [weak self] handle in
             let chunk = handle.availableData

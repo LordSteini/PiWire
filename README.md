@@ -2,19 +2,19 @@
 
 PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
 
-[Download the latest release](https://github.com/LordSteini/PiWire/releases/latest) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.2.0.md)
+[Download the latest release](https://github.com/LordSteini/PiWire/releases/latest) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.3.0.md)
 
 ![PiWire editor on macOS showing the traffic-light schematic with a selected wire](docs/screenshots/02-traffic-light-editor.webp)
 
 ## Install
 
-| Platform | PiWire 2.2.0 package | How to start |
+| Platform | PiWire 2.3.0 package | How to start |
 | --- | --- | --- |
-| macOS 13+ on Apple Silicon or Intel | [Universal DMG](https://github.com/LordSteini/PiWire/releases/download/v2.2.0/PiWire-2.2.0-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
-| Windows 10/11 x64 | [Portable ZIP](https://github.com/LordSteini/PiWire/releases/download/v2.2.0/PiWire-2.2.0-Windows-x64.zip) | Extract the whole folder and open `PiWire.exe`. |
-| Linux desktop x86-64 | [Portable TAR.GZ](https://github.com/LordSteini/PiWire/releases/download/v2.2.0/PiWire-2.2.0-Linux-x64.tar.gz) | Extract the folder and run `./start-piwire.sh` as your regular user in a graphical session. |
+| macOS 13+ on Apple Silicon or Intel | [Universal DMG](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
+| Windows 10/11 x64 | [Installer EXE](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Windows-x64-Setup.exe) | Run the installer; use PiWire from the Start menu. |
+| Linux desktop x86-64 (glibc 2.35+) | [DEB](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.deb) · [AppImage](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.AppImage) | Install the DEB using your software manager, or mark the AppImage executable and open it. |
 
-[SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.2.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
+[SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
 
 ## First schematic
 
@@ -42,7 +42,7 @@ Simulation uses simplified electrical models. The reference for pinouts and elec
 
 Switch to Simulation to run Python, press buttons in the schematic and inspect GPIO states and voltage/current/power. Python and ngspice are bundled. [Instructions, supported APIs and model limits](docs/simulation.md).
 
-Version 2.3.0 is being prepared; the 2.2.0 links above still refer to the previous published release until publication.
+Version 2.3.0 is a release candidate until its draft is published. The versioned links above become public on publication.
 
 ## Build from source
 

@@ -31,8 +31,8 @@ async function check() {
 
 async function fetchAsset(name) {
   const filename = process.platform === 'win32'
-    ? /^PiWire-\d+\.\d+(?:\.\d+)?-Windows-x64\.zip$/
-    : /^PiWire-\d+\.\d+(?:\.\d+)?-Linux-x64\.tar\.gz$/;
+    ? /^PiWire-\d+\.\d+(?:\.\d+)?-Windows-x64(?:-Setup\.exe|\.msi|\.zip)$/
+    : /^PiWire-\d+\.\d+(?:\.\d+)?-Linux-x64\.(?:deb|AppImage|tar\.gz)$/;
   const asset = release?.assets.find(asset => asset.name === name);
   if (downloading || !asset || typeof name !== 'string' || !filename.test(name) ||
       !Number.isInteger(asset.size) || asset.size < 1 || asset.size > 500_000_000) {
@@ -72,6 +72,7 @@ async function fetchAsset(name) {
       throw new Error('Download verification failed');
     }
     await fs.rename(temporary, target);
+    if(process.platform==='linux'&&name.endsWith('.AppImage'))await fs.chmod(target,0o755);
     download = target;
   } finally {
     downloading = false;
@@ -90,3 +91,4 @@ async function openRelease() {
 }
 
 module.exports = {check, fetchAsset, showAsset, openRelease};
+
