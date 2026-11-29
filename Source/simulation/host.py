@@ -21,8 +21,15 @@ class Host:
             child=self.worker;self.worker=None
             if child:
                 if child.poll() is None:
-                    if os.name != 'nt':os.killpg(child.pid,signal.SIGKILL)
-                    else:child.kill()
+                    try:
+                        if os.name != 'nt':os.killpg(child.pid,signal.SIGKILL)
+                        else:child.kill()
+                    except (ProcessLookupError,PermissionError):
+                        # The process may exit between poll and killpg; some
+                        # macOS environments restrict process-group signals.
+                        if child.poll() is None:
+                            try:child.kill()
+                            except ProcessLookupError:pass
                 child.wait(timeout=5)
                 child.stdin.close();child.stdout.close()
             self.state='idle'
