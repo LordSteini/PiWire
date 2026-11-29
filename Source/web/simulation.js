@@ -116,7 +116,7 @@ async function simulationSetMode(enabled) {
       try {
         const status=await simulationCall('status');
         $('simulationStatus').textContent=status.ngspice?tr('Bereit'):tr('ngspice fehlt');
-        if(!status.ngspice)simulationLog(tr('ngspice installieren oder PIWIRE_NGSPICE setzen.')+'\n');
+        if(!status.ngspice)simulationLog(tr('Das App-Paket ist unvollständig: Die mitgelieferte Simulationslaufzeit fehlt.')+'\n');
         if(!status.gpiozero)simulationLog(tr('gpiozero ist nicht installiert. RPi.GPIO ist verfügbar.')+'\n');
       } catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Laufzeit fehlt');}
     }

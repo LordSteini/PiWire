@@ -1,7 +1,5 @@
 name: Test simulation preview
 on:
-  push:
-    branches: [feature/simulation]
   pull_request:
     paths: ['Source/**', '.github/workflows/simulation.yml']
   workflow_dispatch:
@@ -55,6 +53,9 @@ jobs:
         run: |
           codesign --force --deep --sign - "Source/build/mac-dev-simulation/PiWire Test Simulation.app"
           ditto -c -k --sequesterRsrc --keepParent "Source/build/mac-dev-simulation/PiWire Test Simulation.app" PiWire-Simulation-macOS-preview.zip
+          mkdir -p "bundle-check/Folder With Spaces"
+          ditto -x -k PiWire-Simulation-macOS-preview.zip "bundle-check/Folder With Spaces"
+          python3 Source/simulation/check_bundle.py "bundle-check/Folder With Spaces/PiWire Test Simulation.app"
       - uses: actions/upload-artifact@v4
         with:
           name: PiWire-simulation-mac-preview

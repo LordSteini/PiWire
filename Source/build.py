@@ -10,6 +10,9 @@ out=base/'build'/(platform+'-'+variant if variant else platform)
 out.mkdir(parents=True,exist_ok=True)
 if platform in ('mac','mac-dev'):
  development=platform=='mac-dev'
+ runtime=base/'simulation/runtime'
+ if not (runtime/'python/bin/python3').is_file() or not (runtime/'ngspice').is_file() or not (base/'simulation/vendor/gpiozero/__init__.py').is_file():
+  raise SystemExit('Simulation runtime is not staged. Run python3 simulation/stage_macos.py before building. App packages must include Python, ngspice and GPIO Zero.')
  name=('PiWire Test'+(' '+variant.capitalize() if variant else '')) if development else 'PiWire'
  app=out/(name+'.app')/'Contents';(app/'MacOS').mkdir(parents=True,exist_ok=True);(app/'Resources').mkdir(exist_ok=True)
  thumbnail=app/'PlugIns/PiWireThumbnail.appex/Contents'
@@ -46,7 +49,8 @@ if platform in ('mac','mac-dev'):
                  '-output',str(thumbnail/'MacOS/PiWireThumbnail')],check=True)
  subprocess.run(['codesign','--force','--sign','-','--entitlements',
                  str(base/'packaging/thumbnail-entitlements.plist'),str(thumbnail.parent)],check=True)
- subprocess.run(['codesign','--force','--sign','-',str(app.parent)],check=True)
+ subprocess.run(['codesign','--force','--deep','--sign','-',str(app.parent)],check=True)
+ subprocess.run([sys.executable,str(base/'simulation/check_bundle.py'),str(app.parent)],check=True)
  if development:
   print('Built:',app.parent)
   sys.exit(0)

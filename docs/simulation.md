@@ -21,6 +21,7 @@ cd Source
 node test.cjs
 node simulation/tests/topology.cjs
 PIWIRE_REQUIRE_NGSPICE=1 python3 -m unittest discover -s simulation/tests -v
+python3 simulation/stage_macos.py
 python3 build.py mac-dev simulation
 ```
 
@@ -53,3 +54,5 @@ Custom two-terminal symbols can choose a model in Properties, with terminal 1 as
 ## Licenses
 
 PiWire remains MIT licensed. ngspice is an external dependency; its distribution includes its own license notices. GPIO Zero and colorzero retain their upstream licenses. A release that bundles these dependencies must preserve the corresponding notices and runtime licenses.
+
+macOS builds now require staged dependencies and fail rather than creating an incomplete app. Each built app is checked with only its internal Python/ngspice and a system-only PATH. CI repeats that check on the extracted ZIP, including an interactive GPIO Zero button/LED circuit.

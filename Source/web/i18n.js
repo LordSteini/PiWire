@@ -1,6 +1,7 @@
 'use strict';
 
 const messages = {
+  "Das App-Paket ist unvollständig: Die mitgelieferte Simulationslaufzeit fehlt.": "The app package is incomplete: its bundled simulation runtime is missing.",
   "Zeichnen": "Draw",
   "Simulation": "Simulation",
   "Bereit": "Ready",

@@ -29,7 +29,10 @@ final class SimulationHost {
         let root = Bundle.main.resourceURL!.appendingPathComponent("simulation")
         let bundled = root.appendingPathComponent("runtime/python/bin/python3").path
         let environment = ProcessInfo.processInfo.environment
-        let python = environment["PIWIRE_PYTHON"] ?? ([bundled, "/opt/homebrew/bin/python3", "/usr/local/bin/python3", "/usr/bin/python3"].first { FileManager.default.isExecutableFile(atPath: $0) } ?? "/usr/bin/python3")
+        let python = environment["PIWIRE_PYTHON"] ?? bundled
+        guard FileManager.default.isExecutableFile(atPath: python) else {
+            throw NSError(domain: "PiWire.Simulation", code: 1, userInfo: [NSLocalizedDescriptionKey: "The app's bundled Python runtime is missing. Please use the complete PiWire app package."])
+        }
         let child = Process(), stdin = Pipe(), stdout = Pipe(), stderr = Pipe()
         child.executableURL = URL(fileURLWithPath: python)
         child.arguments = ["-u", root.appendingPathComponent("host.py").path]
