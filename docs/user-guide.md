@@ -79,3 +79,7 @@ In **Settings**, choose English, German, or the system language. Settings also c
 ## 8. GPIO and DC simulation
 
 Switch to **Simulation** to run Python against your circuit, open/save Python files, interact with buttons and inspect electrical values. Python and ngspice are bundled. Read the [simulation guide](simulation.md) for instructions and supported models.
+
+## Component catalog
+
+The palette now contains 96 templates in ten categories. Use the category filter or search by English/German name, type or terminal label. The inspector shows current simulation support and validated additional properties. These additional values are saved with the drawing and do not yet affect simulation. See the [complete catalog and compatibility notes](component-catalog.md).

@@ -79,3 +79,7 @@ Unter **Einstellungen** wählst du Deutsch, Englisch oder die Systemsprache. Dor
 ## 8. GPIO- und Gleichstromsimulation
 
 Wechsle zu **Simulation**, um Pythoncode gegen deine Schaltung auszuführen. Du kannst Pythondateien öffnen und speichern, Taster bedienen und elektrische Werte ablesen. Python und ngspice werden mitgeliefert. Die [Simulationsanleitung](simulation.md) beschreibt die unterstützten Modelle und Grenzen auf Englisch.
+
+## Bauteilkatalog
+
+Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert und beeinflussen die Simulation noch nicht. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.

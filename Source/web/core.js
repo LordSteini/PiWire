@@ -3,10 +3,248 @@
 const translate = text => root.piWireTranslate?.(text) ?? text;
 const pins=['3V3','5V','GPIO2 · SDA','5V','GPIO3 · SCL','GND','GPIO4','GPIO14 · TX','GND','GPIO15 · RX','GPIO17','GPIO18 · PWM','GPIO27','GND','GPIO22','GPIO23','3V3','GPIO24','GPIO10 · MOSI','GND','GPIO9 · MISO','GPIO25','GPIO11 · SCLK','GPIO8 · CE0','GND','GPIO7 · CE1','GPIO0 · ID_SD','GPIO1 · ID_SC','GPIO5','GND','GPIO6','GPIO12 · PWM','GPIO13 · PWM','GND','GPIO19','GPIO16','GPIO26','GPIO20','GND','GPIO21'];
 const catalog=[['pi','Raspberry Pi','40-Pin-Header',[]],['resistor','Widerstand','220 Ω',['1','2']],['led','LED','Rot',['A','K']],['lamp','Lampe','12 V',['1','2']],['switch','Schalter','',['1','2']],['button','Taster','',['1','2']],['capacitor','Kondensator','100 nF',['1','2']],['elco','Elko','100 µF',['+','−']],['diode','Diode','1N4148',['A','K']],['npn','Transistor NPN','BC547',['B','C','E']],['mosfet','MOSFET N','',['G','D','S']],['pot','Potentiometer','10 kΩ',['1','2','W']],['relay','Relais','',['A1','A2','COM','NO','NC']],['motor','DC-Motor','',['+','−']],['servo','Servo','',['VCC','GND','PWM']],['buzzer','Summer','',['+','−']],['battery','Batterie','3 V',['+','−']],['supply','DC-Netzteil','5 V',['+','−']],['ground','Masse','',['GND']],['junction','Verbindungsknoten','',['1']],['i2c','I²C-Modul','3,3 V',['VCC','GND','SDA','SCL']],['spi','SPI-Modul','3,3 V',['VCC','GND','MOSI','MISO','SCLK','CS']],['sensor','Sensor','',['VCC','GND','OUT']],['fuse','Sicherung','500 mA',['1','2']],['connector','Steckverbinder','',['1','2','3','4']],['inductor','Spule','10 mH',['1','2']],['transformer','Transformator','',['P1','P2','S1','S2']],['changeover','Wechselschalter','',['COM','NO','NC']],['closedSwitch','Öffnerkontakt','',['1','2']],['zener','Zenerdiode','5,1 V',['A','K']],['opamp','Operationsverstärker','',['+','−','OUT']],['voltmeter','Voltmeter','',['+','−']],['ammeter','Amperemeter','',['+','−']],['custom','Eigenes Bauteil','',['1','2']]].map(([kind,name,value,pins])=>({kind,name,value,pins}));
+// Keep the catalog self-contained: the desktop, MCP and Quick Look share core.js.
+const categories = [
+  ['boards','Boards and modules'], ['passive','Passive components'],
+  ['semiconductor','Semiconductors'], ['contacts','Switches and relays'],
+  ['sources','Sources and connections'], ['analog','Analog functions'],
+  ['logic','Digital logic'], ['output','Indicators and actuators'],
+  ['measurement','Measurement'], ['custom','Custom symbols'],
+].map(([id,name]) => ({id,name}));
+const simulationModels = ['none','resistor','led','diode','switch','button','supply','voltmeter','ammeter'];
+const categoryKinds = {
+  boards:['pi','i2c','spi','sensor'],
+  passive:['resistor','capacitor','elco','pot','inductor','transformer'],
+  semiconductor:['diode','led','npn','mosfet','zener'],
+  contacts:['switch','button','changeover','closedSwitch','relay'],
+  sources:['battery','supply','ground','junction','connector','fuse'],
+  analog:['opamp'], output:['lamp','motor','servo','buzzer'],
+  measurement:['voltmeter','ammeter'], custom:['custom'],
+};
+// Positions use the same local coordinates as legacy symbols. Pin indices never change.
+const twoPorts = [[-50,0,-1,0],[50,0,1,0]];
+const transistorPorts = [[-50,0,-1,0],[20,-50,0,-1],[20,50,0,1]];
+const additions = [
+  ['rheostat','Variable resistor','1 kΩ',['1','W'],'passive','resistorArrow'],
+  ['ldr','Photoresistor (LDR)','10 kΩ',['1','2'],'passive','ldr'],
+  ['ntc','NTC thermistor','10 kΩ',['1','2'],'passive','thermistor'],
+  ['ptc','PTC thermistor','1 kΩ',['1','2'],'passive','thermistor'],
+  ['varistor','Varistor','14 V',['1','2'],'passive','varistor'],
+  ['variableCapacitor','Variable capacitor','100 pF',['1','2'],'passive','variableCapacitor'],
+  ['variableInductor','Variable inductor','10 µH',['1','2'],'passive','variableInductor'],
+  ['schottky','Schottky diode','BAT54',['A','K'],'semiconductor','schottky'],
+  ['photodiode','Photodiode','BPW34',['A','K'],'semiconductor','photodiode'],
+  ['varicap','Varactor diode','BB112',['A','K'],'semiconductor','varicap'],
+  ['bridge','Bridge rectifier','',['AC1','AC2','+','−'],'semiconductor','bridge',[[0,-50,0,-1],[0,50,0,1],[50,0,1,0],[-50,0,-1,0]]],
+  ['pnp','PNP transistor','BC557',['B','C','E'],'semiconductor','pnp',transistorPorts],
+  ['pmosfet','P-channel MOSFET','',['G','D','S'],'semiconductor','pmosfet',transistorPorts],
+  ['njfet','N-channel JFET','',['G','D','S'],'semiconductor','njfet',transistorPorts],
+  ['pjfet','P-channel JFET','',['G','D','S'],'semiconductor','pjfet',transistorPorts],
+  ['phototransistor','Phototransistor','',['C','E'],'semiconductor','phototransistor',[[-20,-50,0,-1],[20,50,0,1]]],
+  ['thyristor','Thyristor (SCR)','',['A','K','G'],'semiconductor','thyristor',[...twoPorts,[20,50,0,1]]],
+  ['triac','Triac','',['MT1','MT2','G'],'semiconductor','triac',[...twoPorts,[20,50,0,1]]],
+  ['acSupply','AC voltage source','5 V',['+','−'],'sources','acSupply'],
+  ['currentSource','DC current source','10 mA',['+','−'],'sources','currentSource'],
+  ['pulseSource','Pulse voltage source','3.3 V',['+','−'],'sources','pulseSource'],
+  ['vcvs','Voltage-controlled voltage source','1 V/V',['OUT+','OUT−','CTRL+','CTRL−'],'sources','vcvs'],
+  ['vccs','Voltage-controlled current source','1 mS',['OUT+','OUT−','CTRL+','CTRL−'],'sources','vccs'],
+  ['ccvs','Current-controlled voltage source','1 Ω',['OUT+','OUT−','CTRL+','CTRL−'],'sources','ccvs'],
+  ['cccs','Current-controlled current source','1 A/A',['OUT+','OUT−','CTRL+','CTRL−'],'sources','cccs'],
+  ['closedButton','Normally closed pushbutton','',['1','2'],'contacts','closedButton'],
+  ['dpst','Double-pole switch (DPST)','',['1','2','3','4'],'contacts','dpst',[[-50,-20,-1,0],[50,-20,1,0],[-50,20,-1,0],[50,20,1,0]]],
+  ['dpdt','Double-pole changeover (DPDT)','',['COM1','NO1','NC1','COM2','NO2','NC2'],'contacts','dpdt',[[-50,-30,-1,0],[50,-50,1,0],[50,-10,1,0],[-50,30,-1,0],[50,10,1,0],[50,50,1,0]]],
+  ['relayCoil','Relay coil','5 V',['A1','A2'],'contacts','relayCoil'],
+  ['relayContact','Relay contact (NO)','',['COM','NO'],'contacts','switch'],
+  ['relayNC','Relay contact (NC)','',['COM','NC'],'contacts','closedSwitch'],
+  ['relayChangeover','Relay changeover contact','',['COM','NO','NC'],'contacts','changeover',[[-50,0,-1,0],[50,-20,1,0],[50,20,1,0]]],
+  ['opampPowered','Op amp with power pins','',['IN+','IN−','OUT','V+','V−'],'analog','opampPowered',[[-50,-20,-1,0],[-50,20,-1,0],[50,0,1,0],[0,-60,0,-1],[0,60,0,1]]],
+  ['comparator','Comparator','',['IN+','IN−','OUT','V+','V−'],'analog','block'],
+  ['regulator','Voltage regulator','3.3 V',['IN','GND','OUT'],'analog','block'],
+  ['rgbLed','RGB LED (common cathode)','',['R','G','B','K'],'output','rgbLed',[[-60,-30,-1,0],[-60,0,-1,0],[-60,30,-1,0],[60,0,1,0]]],
+  ['sevenSegment','Seven-segment display (CC)','',['a','b','c','d','e','f','g','dp','K'],'output','block'],
+  ['speaker','Loudspeaker','8 Ω',['+','−'],'output','speaker'],
+  ['and','AND gate','',['A','B','Y'],'logic','block'],
+  ['or','OR gate','',['A','B','Y'],'logic','block'],
+  ['not','NOT gate','',['A','Y'],'logic','block'],
+  ['nand','NAND gate','',['A','B','Y'],'logic','block'],
+  ['nor','NOR gate','',['A','B','Y'],'logic','block'],
+  ['xor','XOR gate','',['A','B','Y'],'logic','block'],
+  ['xnor','XNOR gate','',['A','B','Y'],'logic','block'],
+  ['schmitt','Schmitt-trigger inverter','',['A','Y'],'logic','block'],
+  ['tristate','Tri-state buffer','',['A','EN','Y'],'logic','block'],
+  ['dff','D flip-flop','',['D','CLK','Q','/Q'],'logic','block'],
+  ['jkff','JK flip-flop','',['J','K','CLK','Q','/Q'],'logic','block'],
+  ['srLatch','SR latch','',['S','R','Q','/Q'],'logic','block'],
+  ['counter','4-bit counter','',['CLK','RESET','Q0','Q1','Q2','Q3'],'logic','block'],
+  ['mux','2:1 multiplexer','',['D0','D1','SEL','Y'],'logic','block'],
+  ['demux','1:2 demultiplexer','',['D','SEL','Y0','Y1'],'logic','block'],
+  ['decoder','2:4 decoder','',['A0','A1','Y0','Y1','Y2','Y3'],'logic','block'],
+  ['clock','Clock generator','1 kHz',['OUT','GND'],'logic','block'],
+  ['adc','ADC module (MCP3008)','10 bit',['VDD','VREF','AGND','CLK','DOUT','DIN','/CS','DGND','CH0','CH1','CH2','CH3','CH4','CH5','CH6','CH7'],'boards','block'],
+  ['dac','DAC module (MCP4725)','12 bit',['VCC','GND','SDA','SCL','OUT','A0'],'boards','block'],
+  ['tempSensor','Temperature sensor (TMP102)','',['VCC','GND','SDA','SCL','ALERT','ADD0'],'boards','block'],
+  ['lightSensor','Light sensor (BH1750)','',['VCC','GND','SDA','SCL','ADDR'],'boards','block'],
+  ['oled','OLED module (SSD1306 I²C)','128 × 64',['VCC','GND','SDA','SCL'],'boards','block'],
+  ['hbridge','H-bridge module (TB6612FNG)','',['VM','VCC','GND','STBY','AIN1','AIN2','PWMA','AO1','AO2','BIN1','BIN2','PWMB','BO1','BO2'],'boards','block'],
+  ['uart','UART module','3.3 V',['VCC','GND','TX','RX'],'boards','block'],
+];
+for (const [kind,name,value,pins,category,glyph,positions] of additions) {
+  catalog.push({kind,name,value,pins,category,glyph,positions});
+}
+const legacyModels = new Set(['pi','resistor','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
+const legacyRoles = {
+  resistor:['terminal','terminal'], led:['anode','cathode'], diode:['anode','cathode'],
+  zener:['anode','cathode'], npn:['base','collector','emitter'], mosfet:['gate','drain','source'],
+  pot:['end','end','wiper'], relay:['coil','coil','common','normally-open','normally-closed'],
+  changeover:['common','normally-open','normally-closed'], battery:['positive','negative'],
+  supply:['positive','negative'], ground:['reference'], junction:['junction'],
+};
+const valueTypes = {
+  resistor:['Resistance','Ω'], rheostat:['Resistance','Ω'], pot:['Resistance','Ω'], ldr:['Reference resistance','Ω'],
+  ntc:['Reference resistance','Ω'], ptc:['Reference resistance','Ω'],
+  capacitor:['Capacitance','F'], elco:['Capacitance','F'], variableCapacitor:['Capacitance','F'],
+  inductor:['Inductance','H'], variableInductor:['Inductance','H'],
+  battery:['Voltage','V'], supply:['Voltage','V'], lamp:['Rated voltage','V'], relayCoil:['Rated voltage','V'],
+  zener:['Breakdown voltage','V'], varistor:['Varistor voltage','V'], regulator:['Output voltage','V'],
+  acSupply:['RMS voltage','V'], pulseSource:['High voltage','V'], currentSource:['Current','A'],
+  fuse:['Rated current','A'], speaker:['Impedance','Ω'], clock:['Frequency','Hz'],
+};
+const field = (key,label,unit,value,min,max) => ({key,label,unit,value,min,max});
+const parameterSchemas = {
+  lamp:[field('ratedPower','Rated power','W',1,0.001,100000)],
+  pot:[field('position','Wiper position','%',50,0,100)],
+  battery:[field('internalResistance','Internal resistance','Ω',0.05,0,1000000)],
+  supply:[field('currentLimit','Current limit','A',1,0.000001,1000000)],
+  capacitor:[field('ratedVoltage','Rated voltage','V',50,0.001,1000000),field('initialVoltage','Initial voltage','V',0,-1000000,1000000)],
+  elco:[field('ratedVoltage','Rated voltage','V',16,0.001,1000000),field('initialVoltage','Initial voltage','V',0,-1000000,1000000)],
+  inductor:[field('seriesResistance','Series resistance','Ω',0.1,0,1000000)],
+  transformer:[field('ratio','Turns ratio N1/N2','',1,0.000001,1000000)],
+  acSupply:[field('frequency','Frequency','Hz',50,0.000001,1000000000)],
+  pulseSource:[field('lowVoltage','Low voltage','V',0,-1000000,1000000),field('frequency','Frequency','Hz',1000,0.000001,1000000000),field('dutyCycle','Duty cycle','%',50,0,100)],
+  ldr:[field('illuminance','Illuminance','lx',100,0,1000000)],
+  ntc:[field('temperature','Temperature','°C',25,-273.15,1000)],
+  ptc:[field('temperature','Temperature','°C',25,-273.15,1000)],
+  tempSensor:[field('temperature','Temperature','°C',25,-55,150)],
+  lightSensor:[field('illuminance','Illuminance','lx',100,0,65535)],
+  motor:[field('ratedVoltage','Rated voltage','V',6,0.001,1000000)],
+  servo:[field('angle','Position','°',90,0,180)],
+  relay:[field('coilVoltage','Rated coil voltage','V',5,0.001,1000000)],
+};
+const blockLabels = {
+  comparator:'COMP',regulator:'REG',sevenSegment:'7 SEG',and:'&',or:'≥1',not:'1',nand:'&',nor:'≥1',xor:'=1',xnor:'=1',
+  schmitt:'1',tristate:'BUF',dff:'D FF',jkff:'JK FF',srLatch:'SR',counter:'CTR4',mux:'MUX',demux:'DEMUX',decoder:'DEC',clock:'CLK',
+  adc:'MCP3008',dac:'MCP4725',tempSensor:'TMP102',lightSensor:'BH1750',oled:'SSD1306',hbridge:'TB6612',uart:'UART',
+  vcvs:'VCVS',vccs:'VCCS',ccvs:'CCVS',cccs:'CCCS',
+};
+for (const item of catalog) {
+  item.category ??= Object.entries(categoryKinds).find(([,kinds])=>kinds.includes(item.kind))?.[0];
+  const roleAlias={pnp:'npn',pmosfet:'mosfet',njfet:'mosfet',pjfet:'mosfet',schottky:'diode',photodiode:'diode',varicap:'diode',relayChangeover:'changeover',relayCoil:'resistor',rheostat:'pot'};
+  item.roles = legacyRoles[item.kind] ?? (roleAlias[item.kind]&&legacyRoles[roleAlias[item.kind]]?.length===item.pins.length?legacyRoles[roleAlias[item.kind]]:item.pins.map(label => label));
+  item.valueLabel = valueTypes[item.kind]?.[0] ?? 'Value / label';
+  item.unit = valueTypes[item.kind]?.[1] ?? '';
+  item.parameters = parameterSchemas[item.kind] ?? [];
+  item.simulation = {model:legacyModels.has(item.kind)?item.kind:'none', status:legacyModels.has(item.kind)?'dc':item.kind==='custom'?'assignable':'drawing'};
+  // No exact IEC symbol identifier is claimed without checking the normative entry.
+  item.standard = {family:'IEC 60617', style:item.category==='boards'||item.kind==='custom'?'functional-block':'IEC-style', reference:null, verified:false};
+}
+const template = kind => catalog.find(item=>item.kind===kind);
+function parametersFor(part) {
+  return Object.fromEntries((template(part.kind)?.parameters ?? []).map(spec=>[spec.key,part.parameters?.[spec.key]??spec.value]));
+}
+function validateParameters(part) {
+  if (part.parameters === undefined) return;
+  if (!part.parameters || typeof part.parameters !== 'object' || Array.isArray(part.parameters)) throw Error(translate('Invalid component parameters.'));
+  const specs = template(part.kind).parameters;
+  for (const [key,value] of Object.entries(part.parameters)) {
+    const spec = specs.find(spec=>spec.key===key);
+    if (!spec || typeof value!=='number' || !Number.isFinite(value) || value<spec.min || value>spec.max) throw Error(translate('Invalid component parameters.'));
+  }
+}
+function simulationInfo(part) {
+  const model = part.simulationModel ?? template(part.kind)?.simulation.model ?? 'none';
+  return {model,status:model==='none'?'drawing':'dc'};
+}
+function blockPorts(part) {
+  const outputs = {
+    regulator:['OUT'], comparator:['OUT'], and:['Y'],or:['Y'],not:['Y'],nand:['Y'],nor:['Y'],xor:['Y'],xnor:['Y'],schmitt:['Y'],tristate:['Y'],
+    dff:['Q','/Q'],jkff:['Q','/Q'],srLatch:['Q','/Q'],counter:['Q0','Q1','Q2','Q3'],mux:['Y'],demux:['Y0','Y1'],decoder:['Y0','Y1','Y2','Y3'],clock:['OUT'],
+    adc:['DOUT'],dac:['OUT'],tempSensor:['ALERT'],hbridge:['AO1','AO2','BO1','BO2'],
+    vcvs:['OUT+','OUT−'],vccs:['OUT+','OUT−'],ccvs:['OUT+','OUT−'],cccs:['OUT+','OUT−'],
+  }[part.kind];
+  const groups = outputs ? [part.pins.map((label,i)=>({label,i})).filter(p=>!outputs.includes(p.label)),part.pins.map((label,i)=>({label,i})).filter(p=>outputs.includes(p.label))]
+    : [part.pins.map((label,i)=>({label,i})).filter(p=>p.i%2===0),part.pins.map((label,i)=>({label,i})).filter(p=>p.i%2===1)];
+  const result=[];
+  groups.forEach((group,side)=>group.forEach((pin,index)=>{
+    result[pin.i]=[side?80:-80,(index-(group.length-1)/2)*20,side?1:-1,0];
+  }));
+  return result;
+}
+function catalogPorts(part) {
+  const item=template(part.kind);
+  return item?.positions ?? (item?.glyph==='block'||blockLabels[part.kind] ? blockPorts(part) : item?.glyph ? twoPorts : undefined);
+}
+function catalogBox(part) {
+  const positions=catalogPorts(part);
+  if (!positions) return null;
+  return {w:Math.max(...positions.map(p=>Math.abs(p[0])))*2,h:Math.max(64,...positions.map(p=>Math.abs(p[1])*2+24))};
+}
+
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));let serial=0;const id=()=>globalThis.crypto?.randomUUID?.()||`p-${Date.now()}-${++serial}`;
 const line=(a,b,c,d)=>`<path d="M${a} ${b}L${c} ${d}"/>`;
 const txt=(s,x,y,anchor='middle',size=13)=>`<text x="${x}" y="${y}" text-anchor="${anchor}" font-size="${size}" fill="currentColor" stroke="none">${esc(s)}</text>`;
-function body(k){let leads='<path d="M-50 0H-20M20 0H50"/>',diode='<path d="M-16 -18L16 0L-16 18ZM16 -20V20"/>';switch(k){
+function catalogGlyph(kind) {
+  const item=template(kind), glyph=item?.glyph;
+  if (!glyph) return null;
+  const arrow='<path d="M-30 30L30 -30M20 -30H30V-20"/>';
+  const lightIn='<path d="M-24 -44L-8 -28M-16 -28H-8V-36M-7 -50L9 -34M1 -34H9V-42"/>';
+  if (glyph==='block'||blockLabels[kind]) return drawCatalogBlock(make(kind,0,0));
+  switch(glyph) {
+    case 'resistorArrow': return body('resistor')+arrow;
+    case 'ldr': return body('resistor')+'<circle r="36"/>'+lightIn;
+    case 'thermistor': return body('resistor')+'<path d="M-25 24H-17L23 -24"/>'+txt(kind==='ntc'?'−t°':'+t°',0,40,'middle',10);
+    case 'varistor': return body('resistor')+'<path d="M-25 24H-17L23 -24"/>'+txt('U',-23,-24,'middle',10);
+    case 'variableCapacitor': return body('capacitor')+arrow;
+    case 'variableInductor': return body('inductor')+arrow;
+    case 'schottky': return body('diode').replace('M16 -20V20','M10 -20H16V20H22');
+    case 'photodiode': return body('diode')+lightIn;
+    case 'varicap': return body('diode').replace('M16 -20V20','M16 -20V20M24 -20V20').replace('M16 0H50','M24 0H50');
+    case 'pnp': return body('npn').replace('M20 30L8 28L14 19Z','M-8 15L4 17L-2 26Z');
+    case 'pmosfet': return body('mosfet').replace('M-6 0L3 -5V5Z','M3 0L-6 -5V5Z');
+    case 'njfet': case 'pjfet': return '<circle r="30"/><path d="M-50 0H10M10 -23V23M10 -18H20V-50M10 18H20V50"/>'+`<path d="${glyph==='njfet'?'M9 0L-2 -5V5Z':'M-5 0L6 -5V5Z'}" fill="currentColor"/>`;
+    case 'phototransistor': return '<circle r="30"/><path d="M-12 -22V22M-12 -12L-20 -30V-50M-12 12L20 30V50"/><path d="M20 30L8 28L14 19Z" fill="currentColor"/>'+lightIn;
+    case 'thyristor': return body('diode')+'<path d="M16 15L20 30V50"/>';
+    case 'triac': return '<path d="M-50 0H-25M25 0H50M-25 -22L15 -7L-25 8ZM15 -24V9M25 -8L-15 7L25 22ZM-15 -9V24M15 22L20 30V50"/>';
+    case 'bridge': return '<path d="M0 -50V-30L30 0L0 30L-30 0L0 -30M30 0H50M-30 0H-50M0 30V50M-22 -8L-8 -22M8 -22L22 -8M-22 8L-8 22M8 22L22 8"/>'+txt('+',38,-12,'middle',11)+txt('−',-38,-12,'middle',11);
+    case 'acSupply': return '<path d="M-50 0H-22M22 0H50"/><circle r="22"/><path d="M-15 0C-10 -18 -5 -18 0 0S10 18 15 0"/>';
+    case 'currentSource': return '<path d="M-50 0H-22M22 0H50M-13 0H13M6 -6L13 0L6 6"/><circle r="22"/>';
+    case 'pulseSource': return '<path d="M-50 0H-22M22 0H50M-15 8H-8V-8H8V8H15"/><circle r="22"/>';
+    case 'closedButton': return body('button')+'<path d="M-18 0H18M-5 -7L5 7"/>';
+    case 'dpst': return [-20,20].map(y=>`<g transform="translate(0 ${y})">${body('switch')}</g>`).join('')+'<path d="M0 -30V10" stroke-dasharray="3 3"/>';
+    case 'dpdt': return [-30,30].map(y=>`<g transform="translate(0 ${y})">${body('changeover')}</g>`).join('')+'<path d="M0 -40V20" stroke-dasharray="3 3"/>';
+    case 'relayCoil': return '<path d="M-50 0H-25M25 0H50"/><rect x="-25" y="-18" width="50" height="36"/><path d="M-16 10L16 -10"/>';
+    case 'switch': case 'closedSwitch': case 'changeover': return body(glyph);
+    case 'opampPowered': return '<path d="M-50 -20H-22M-50 20H-22M-22 -40L38 0L-22 40ZM38 0H50M0 -60V-25M0 25V60"/>'+txt('+',-13,-16,'middle',10)+txt('−',-13,24,'middle',10);
+    case 'rgbLed': return '<path d="M-60 -30H-28M-60 0H-28M-60 30H-28M20 -30V30M20 0H60"/>'+[-30,0,30].map(y=>`<path d="M-28 ${y-9}L-8 ${y}L-28 ${y+9}ZM-8 ${y-10}V${y+10}M-8 ${y}H20"/>`).join('')+'<path d="M-4 -46L10 -60M3 -60H10V-53"/>';
+    case 'speaker': return '<path d="M-50 0H-20M20 0H50M-20 -14H0L20 -28V28L0 14H-20ZM28 -18Q42 0 28 18"/>';
+    default: throw Error('Unknown catalog glyph: '+glyph);
+  }
+}
+function drawCatalogBlock(part,paper='white') {
+  const positions=blockPorts(part), size=catalogBox(part), height=Math.max(60,size.h-4);
+  let out=`<rect x="-60" y="${-height/2}" width="120" height="${height}" fill="${paper}"/>`;
+  part.pins.forEach((label,i)=>{
+    const [x,y]=positions[i],left=x<0,edge=left?-60:60;
+    out+=line(x,y,edge,y)+txt(label,left?-55:55,y-4,left?'start':'end',9);
+    if(label==='CLK')out+=`<path d="M-60 ${y-5}L-53 ${y}L-60 ${y+5}"/>`;
+    if(label==='Y'&&['not','nand','nor','xnor','schmitt'].includes(part.kind))out+=`<circle cx="65" cy="${y}" r="4" fill="${paper}"/>`;
+  });
+  if(part.kind==='sevenSegment')out+='<path d="M-10 -22H10M-12 -20V-2M12 -20V-2M-10 0H10M-12 2V20M12 2V20M-10 22H10"/><circle cx="20" cy="23" r="2"/>';
+  else out+=txt(blockLabels[part.kind],0,4,'middle',part.kind==='and'||part.kind==='nand'?20:10);
+  if(part.kind==='schmitt')out+='<path d="M-9 23V13H4V6M-4 23V16H9V6"/>';
+  return out;
+}
+
+function body(k){const extra=catalogGlyph(k);if(extra!==null)return extra;let leads='<path d="M-50 0H-20M20 0H50"/>',diode='<path d="M-16 -18L16 0L-16 18ZM16 -20V20"/>';switch(k){
 case'resistor':return '<path d="M-50 0H-28M28 0H50"/><rect x="-28" y="-10" width="56" height="20"/>';
 case'led':return '<path d="M-50 0H-16M16 0H50"/>'+diode+'<path d="M-2 -24L13 -39M4 -39H13V-30M13 -19L28 -34M19 -34H28V-25"/>';
 case'inductor':return '<path d="M-50 0H-30a7.5 12 0 0 1 15 0a7.5 12 0 0 1 15 0a7.5 12 0 0 1 15 0a7.5 12 0 0 1 15 0H50"/>';
@@ -38,8 +276,8 @@ case'relay':return '<rect x="-30" y="-22" width="25" height="44"/><path d="M-50 
 case'pi':return '<rect x="-28" y="-35" width="56" height="70"/>'+txt('GPIO',0,5,'middle',12)+'<path d="M28 -20H50M28 0H50M28 20H50"/>';
 default:return '<rect x="-28" y="-30" width="56" height="60"/><path d="M-50 -18H-28M-50 18H-28M28 -18H50M28 18H50"/>'+txt(k==='i2c'?'I²C':k==='spi'?'SPI':k==='connector'?'J':'IC',0,5,'middle',15);
 }}
-const icon=k=>`<svg viewBox="-60 -55 120 110" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${body(k)}</g></svg>`;
-function make(kind,x,y){let t=catalog.find(c=>c.kind===kind)||catalog.at(-1);return{id:id(),kind:t.kind,name:translate(t.name),value:translate(t.value),pins:[...t.pins],x,y,rotation:0,piPins:kind==='pi'?[1,11,25]:[]};}
+const icon=k=>{const box=catalogBox(make(k,0,0));const view=box?`${-box.w/2-12} ${-box.h/2-12} ${box.w+24} ${box.h+24}`:'-60 -55 120 110';return `<svg viewBox="${view}" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${body(k)}</g></svg>`;};
+function make(kind,x,y){let t=catalog.find(c=>c.kind===kind)||catalog.find(c=>c.kind==='custom');return{id:id(),kind:t.kind,name:translate(t.name),value:translate(t.value),pins:[...t.pins],x,y,rotation:0,piPins:kind==='pi'?[1,11,25]:[]};}
 const piHeight=p=>Math.max(480,(p.piPins.length+2)*40);
 const GRID_SIZE = 20;
 const grid = value => Math.round(value / GRID_SIZE) * GRID_SIZE;
@@ -107,7 +345,8 @@ const additionalPorts = {
 const moduleKind=k=>['i2c','spi','sensor','connector','custom'].includes(k);
 function localPorts(p){if(p.kind==='pi'){let n=p.piPins.length,h=piHeight(p);return p.piPins.map((pin,i)=>({key:String(pin),label:`Pin ${pin}`,detail:pins[pin-1],x:80,y:n===1?0:grid(-h/2+40+i*(h-80)/(n-1)),dx:1,dy:0}));}if(p.kind==='ground')return[{key:'0',label:'GND',x:0,y:-50,dx:0,dy:-1}];if(p.kind==='junction')return[{key:'0',label:'',x:0,y:0,dx:1,dy:0}];if(p.symbol)return p.symbol.pins.map((pin,i)=>({...pin,key:String(i)}));
 let c;
-if(additionalPorts[p.kind])c=additionalPorts[p.kind];
+if(catalogPorts(p))c=catalogPorts(p);
+else if(additionalPorts[p.kind])c=additionalPorts[p.kind];
 else if(p.kind==='npn'||p.kind==='mosfet')c=[[-50,0,-1,0],[20,-50,0,-1],[20,50,0,1]];
 else if(p.kind==='pot')c=[[-50,0,-1,0],[50,0,1,0],[0,-50,0,-1]];
 else if(p.kind==='servo')c=[[-50,-20,-1,0],[-50,20,-1,0],[50,0,1,0]];
@@ -132,6 +371,8 @@ function rect(p) {
   }
   let h = moduleKind(p.kind) ? Math.max(60, Math.ceil(p.pins.length/2)*25+20) : 64;
   let w = moduleKind(p.kind) ? 80 : 64;
+  const catalogSize = catalogBox(p);
+  if (catalogSize) ({w,h} = catalogSize);
   if (p.rotation%180) [w,h] = [h,w];
   return {x:p.x-w/2, y:p.y-h/2, w, h};
 }
@@ -504,6 +745,8 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
     out += `<g transform="rotate(${p.rotation})">`;
     if (p.symbol) {
       out += p.symbol.shapes.map(shapeMarkup).join('');
+    } else if (template(p.kind)?.glyph==='block'||blockLabels[p.kind]) {
+      out += drawCatalogBlock(p,paper);
     } else if (moduleKind(p.kind)) {
       const h = Math.max(60, Math.ceil(p.pins.length/2)*25+20);
       out += `<rect x="-40" y="${-h/2}" width="80" height="${h}" fill="${paper}"/>`;
@@ -630,7 +873,8 @@ function example(){let pi=make('pi',260,370),r=make('resistor',650,420),l=make('
 function importDoc(raw){let d=structuredClone(raw);if(d.version===1){let map={Pi:'pi',R:'resistor',LED:'led','⊗':'lamp',SW:'switch',C:'capacitor',D:'diode',Q:'npn',K:'relay',M:'motor',BZ:'buzzer',BAT:'battery',PS:'supply',GND:'ground','●':'junction',IC:'custom',F:'fuse',J:'connector'};d.parts=d.parts.map(p=>({...make(map[p.symbol]||'custom',p.x+100,p.y+70),id:p.id,name:p.name,value:p.value,pins:p.symbol==='Pi'?[]:p.pins,piPins:p.symbol==='Pi'?Array.from({length:40},(_,i)=>i+1):[]}));d.wires=d.wires.map(w=>({...w,color:'#263238',bends:[],a:{...w.a,pin:String(w.a.pin+(d.parts.find(p=>p.id===w.a.part)?.kind==='pi'?1:0))},b:{...w.b,pin:String(w.b.pin+(d.parts.find(p=>p.id===w.b.part)?.kind==='pi'?1:0))}}));d.version=2;d.title=translate('Importierter Schaltplan');}
 if(d.simulation!==undefined && (!d.simulation||d.simulation.version!==1||typeof d.simulation.code!=='string'||d.simulation.code.length>200000))throw Error('Invalid simulation program');
 if(d.version!==2||!Array.isArray(d.parts)||!Array.isArray(d.wires)||d.parts.length>200||d.wires.length>2000||typeof d.title!=='string'||d.title.length>200)throw Error(translate('Ungültiges oder zu großes Projekt.'));let ids=new Set();for(let p of d.parts){if(typeof p.id!=='string'||ids.has(p.id)||!catalog.some(t=>t.kind===p.kind)||![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000)||![0,90,180,270].includes(p.rotation)||typeof p.name!=='string'||p.name.length>200||typeof p.value!=='string'||p.value.length>500||!Array.isArray(p.pins)||p.pins.length>40||p.pins.some(s=>typeof s!=='string'||s.length>80))throw Error(translate('Ungültiges Bauteil.'));ids.add(p.id);if (p.color !== undefined && !hexColor(p.color) || ['hideName','hideValue'].some(key => p[key] !== undefined && typeof p[key] !== 'boolean')) throw Error(translate('Ungültiges Bauteil.'));
-if(p.simulationModel!==undefined&&(!['none','resistor','led','diode','switch','button','supply','voltmeter','ammeter'].includes(p.simulationModel)||p.kind!=='custom'||p.pins.length!==2))throw Error('Invalid simulation model');
+validateParameters(p);
+if(p.simulationModel!==undefined&&(!simulationModels.includes(p.simulationModel)||p.kind!=='custom'||p.pins.length!==2))throw Error('Invalid simulation model');
 if (p.symbol !== undefined) {
   const symbol = readSymbol(p.symbol);
   if (p.kind !== 'custom' || symbol.pins.length !== p.pins.length ||
@@ -638,6 +882,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 

@@ -2,13 +2,13 @@
 'use strict';
 const C = typeof module === 'undefined' ? root.PiWire : require('./core.js');
 const partFields = ['name', 'value', 'x', 'y', 'rotation', 'pins', 'piPins', 'color',
-  'hideName', 'hideValue', 'symbol', 'simulationModel'];
+  'hideName', 'hideValue', 'symbol', 'simulationModel', 'parameters'];
 const wireFields = ['a', 'b', 'color', 'bends', 'manual'];
 function fields(target, changes, allowed) {
   if (!changes || typeof changes !== 'object' || Array.isArray(changes)) throw Error('Expected an object of editable fields');
   for (const [key, value] of Object.entries(changes)) {
     if (!allowed.includes(key)) throw Error('Field cannot be edited: ' + key);
-    if (value === null && (['hideName', 'hideValue', 'symbol', 'simulationModel', 'manual'].includes(key) ||
+    if (value === null && (['hideName', 'hideValue', 'symbol', 'simulationModel', 'parameters', 'manual'].includes(key) ||
         (key === 'color' && allowed === partFields))) delete target[key];
     else target[key] = value;
   }

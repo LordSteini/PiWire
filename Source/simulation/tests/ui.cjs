@@ -13,6 +13,8 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     await page.waitForSelector('#simulateMode');
     await page.waitForFunction(()=>typeof preferences!=='undefined'&&preferences!==undefined);
     if(await page.locator('#tourExit').isVisible())await page.locator('#tourExit').click();
+    await page.addScriptTag({path:path.resolve(__dirname,'../../tests/catalog-ui.js')});
+    console.log('PASS:',await page.evaluate(()=>runCatalogChecks()));
     await page.evaluate(()=>window.openExternalProject(JSON.stringify(C.tourExample())));
     await page.locator('#simulateMode').click();
     const editor=page.locator('#simulationCode');
