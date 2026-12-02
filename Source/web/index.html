@@ -51,7 +51,7 @@
   <label for="simulationExecution" data-i18n="Simulation mode">Simulation mode</label>
   <select id="simulationExecution"><option value="dc" data-i18n="Circuit only">Circuit only</option><option value="python" data-i18n="Circuit and Python">Circuit and Python</option></select>
   <p id="simulationCoverage" role="status"></p><p id="simulationReference" class="muted"></p>
-  <div class="simulation-example-actions"><button id="loadLampCircuit" data-i18n="Load battery–switch–lamp example">Load battery–switch–lamp example</button></div>
+  <div class="simulation-example-actions"><button id="loadLampCircuit" data-i18n="Load battery–switch–lamp example">Load battery–switch–lamp example</button><button id="loadTransistorCircuit" data-i18n="Load potentiometer–transistor example">Load potentiometer–transistor example</button></div>
   <div id="simulationPythonControls">
   <div class="simulation-code-actions"><button id="openPython" data-i18n="Python öffnen …">Python öffnen …</button><button id="savePython" data-i18n="Python speichern …">Python speichern …</button></div>
   <label for="simulationExample" data-i18n="Beispielprogramm">Beispielprogramm</label>
@@ -62,6 +62,7 @@
   </div>
   <p class="muted" data-i18n="Gleichstrommodell · PWM als gemittelte Spannung · generische LED-Modelle">Gleichstrommodell · PWM als gemittelte Spannung · generische LED-Modelle</p>
   <p class="muted" data-i18n="Lamp model: rated-voltage resistance, no warm-up or filament temperature.">Lamp model: rated-voltage resistance, no warm-up or filament temperature.</p>
+  <p class="muted" data-i18n="Generic semiconductor models: part labels do not load manufacturer data. Expand measurements to inspect terminal currents.">Generic semiconductor models: part labels do not load manufacturer data. Expand measurements to inspect terminal currents.</p>
   <details class="simulation-scope"><summary data-i18n="Unterstützung und Grenzen">Unterstützung und Grenzen</summary><p data-i18n="GPIO Zero und RPi.GPIO: digitale Ein-/Ausgänge, Taster, Ereignisse und gemittelte PWM. Kein Raspberry-Pi-Betriebssystem.">GPIO Zero und RPi.GPIO: digitale Ein-/Ausgänge, Taster, Ereignisse und gemittelte PWM. Kein Raspberry-Pi-Betriebssystem.</p><p data-i18n="Simuliert: Widerstände, LEDs, Dioden, Schalter, Spannungsquellen und Messgeräte. I²C/SPI/UART und zeitabhängige Bauteile sind noch nicht unterstützt.">Simuliert: Widerstände, LEDs, Dioden, Schalter, Spannungsquellen und Messgeräte. I²C/SPI/UART und zeitabhängige Bauteile sind noch nicht unterstützt.</p><p data-i18n="Die Ergebnisse verwenden vereinfachte Modelle und ersetzen kein Bauteildatenblatt.">Die Ergebnisse verwenden vereinfachte Modelle und ersetzen kein Bauteildatenblatt.</p></details>
   <p id="simulationError" role="alert" hidden></p>
   <div id="simulationWarnings" role="status"></div>

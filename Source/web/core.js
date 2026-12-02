@@ -91,6 +91,7 @@ const additions = [
 for (const [kind,name,value,pins,category,glyph,positions] of additions) {
   catalog.push({kind,name,value,pins,category,glyph,positions});
 }
+const additionalModels = new Set(['pot', 'rheostat', 'ldr', 'ntc', 'ptc', 'zener', 'schottky', 'bridge', 'npn', 'pnp', 'mosfet', 'pmosfet', 'njfet', 'pjfet', 'currentSource']);
 const legacyModels = new Set(['pi','resistor','lamp','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
 const legacyRoles = {
   resistor:['terminal','terminal'], led:['anode','cathode'], diode:['anode','cathode'],
@@ -107,6 +108,7 @@ const valueTypes = {
   battery:['Voltage','V'], supply:['Voltage','V'], lamp:['Rated voltage','V'], relayCoil:['Rated voltage','V'],
   zener:['Breakdown voltage','V'], varistor:['Varistor voltage','V'], regulator:['Output voltage','V'],
   acSupply:['RMS voltage','V'], pulseSource:['High voltage','V'], currentSource:['Current','A'],
+  ldr:['Resistance at 100 lx','Ω'],ntc:['Resistance at 25 °C','Ω'],ptc:['Resistance at 25 °C','Ω'],
   fuse:['Rated current','A'], speaker:['Impedance','Ω'], clock:['Frequency','Hz'],
 };
 const field = (key,label,unit,value,min,max) => ({key,label,unit,value,min,max});
@@ -121,9 +123,15 @@ const parameterSchemas = {
   transformer:[field('ratio','Turns ratio N1/N2','',1,0.000001,1000000)],
   acSupply:[field('frequency','Frequency','Hz',50,0.000001,1000000000)],
   pulseSource:[field('lowVoltage','Low voltage','V',0,-1000000,1000000),field('frequency','Frequency','Hz',1000,0.000001,1000000000),field('dutyCycle','Duty cycle','%',50,0,100)],
-  ldr:[field('illuminance','Illuminance','lx',100,0,1000000)],
-  ntc:[field('temperature','Temperature','°C',25,-273.15,1000)],
-  ptc:[field('temperature','Temperature','°C',25,-273.15,1000)],
+  ldr:[field('illuminance','Illuminance','lx',100,0,1000000),field('gamma','Light exponent','',.7,.1,2),field('darkResistance','Dark resistance','Ω',10000000,1,1e12)],
+  npn:[field('gain','DC current gain','',100,1,10000)],
+  pnp:[field('gain','DC current gain','',100,1,10000)],
+  mosfet:[field('threshold','Threshold magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.02,.000001,100)],
+  pmosfet:[field('threshold','Threshold magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.02,.000001,100)],
+  njfet:[field('pinchOff','Pinch-off magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.001,.000001,100)],
+  pjfet:[field('pinchOff','Pinch-off magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.001,.000001,100)],
+  ntc:[field('temperature','Temperature','°C',25,-273.15,1000),field('beta','Beta coefficient','K',3950,1,100000)],
+  ptc:[field('temperature','Temperature','°C',25,-273.15,1000),field('alpha','Temperature coefficient','1/K',.00385,.000001,.1)],
   tempSensor:[field('temperature','Temperature','°C',25,-40,125)],
   lightSensor:[field('illuminance','Illuminance','lx',100,0,65535)],
   motor:[field('ratedVoltage','Rated voltage','V',6,0.001,1000000)],
@@ -143,8 +151,8 @@ for (const item of catalog) {
   item.valueLabel = valueTypes[item.kind]?.[0] ?? 'Value / label';
   item.unit = valueTypes[item.kind]?.[1] ?? '';
   item.parameters = parameterSchemas[item.kind] ?? [];
-  for(const parameter of item.parameters)parameter.simulated=item.kind==='lamp'&&parameter.key==='ratedPower';
-  item.simulation = {model:legacyModels.has(item.kind)?item.kind:'none', status:legacyModels.has(item.kind)?'dc':item.kind==='custom'?'assignable':'drawing'};
+  for(const parameter of item.parameters)parameter.simulated=item.kind==='lamp'||additionalModels.has(item.kind);
+  item.simulation = {model:(legacyModels.has(item.kind)||additionalModels.has(item.kind))?item.kind:'none', status:(legacyModels.has(item.kind)||additionalModels.has(item.kind))?'dc':item.kind==='custom'?'assignable':'drawing'};
   // No exact IEC symbol identifier is claimed without checking the normative entry.
   item.standard = {family:'IEC 60617', style:item.category==='boards'||item.kind==='custom'?'functional-block':'IEC-style', reference:null, verified:false};
 }
@@ -781,8 +789,8 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
     out += `<circle data-pin="${esc(pin.key)}" data-owner="${esc(p.id)}" cx="${pin.x-o.x}" cy="${pin.y-o.y}" r="5" fill="${paper}" stroke="${accent}" stroke-width="2"><title>${esc(pin.detail ? pin.label+' · '+pin.detail : pin.label)}</title></circle>`;
   }
   if (reading?.measurement && p.kind !== 'junction') {
-    const {voltage, current} = reading.measurement;
-    out += txt(`${voltage.toFixed(2)} V · ${(current * 1000).toFixed(2)} mA`, 0, r.y + r.h - o.y + 20, 'middle', 12);
+    const {voltage, current,terminals,voltageTerminals,currentTerminal} = reading.measurement;
+    out += txt(`${voltage.toFixed(2)} V · ${(current * 1000).toFixed(2)} mA`+(terminals?.length>2?` (${voltageTerminals.join('–')} / I${currentTerminal})`:''), 0, r.y + r.h - o.y + 20, 'middle', 12);
   }
   return out+'</g>';
 }
@@ -872,6 +880,21 @@ function tourExample() {
   return {version:2, title:translate('Beispiel: Ampel mit Fußgängertaster'), parts, wires};
 }
 
+function transistorExample() {
+  const source=make('battery',240,240),pot=make('pot',500,240),base=make('resistor',760,400),q=make('npn',1020,400),load=make('resistor',880,160),led=make('led',1120,160);
+  source.name=translate('Battery');source.value='5 V';pot.name=translate('Base control');pot.value='10 kΩ';pot.parameters={position:75};
+  base.name=translate('Base resistor');base.value='10 kΩ';q.name=translate('Generic NPN');q.value='';
+  load.value='330 Ω';led.name='LED';led.value='';led.color='#c72b43';
+  const wires=[];
+  const wire=(a,ap,b,bp,bends=[])=>wires.push({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#263238',manual:true,bends});
+  wire(source,0,pot,0,[{x:160,y:80},{x:420,y:80},{x:420,y:240}]);
+  wire(pot,0,load,0,[{x:420,y:80},{x:800,y:80},{x:800,y:160}]);
+  wire(load,1,led,0);wire(led,1,q,1,[{x:1220,y:160},{x:1220,y:300},{x:1040,y:300}]);
+  wire(pot,2,base,0,[{x:500,y:400}]);wire(base,1,q,0);
+  wire(source,1,pot,1,[{x:320,y:580},{x:620,y:580},{x:620,y:240}]);
+  wire(pot,1,q,2,[{x:620,y:580},{x:1040,y:580}]);
+  return {version:2,title:translate('Potentiometer and transistor'),parts:[source,pot,base,q,load,led],wires,simulation:{version:1,code:''}};
+}
 function lampExample() {
   const battery=make('battery',300,260), contact=make('switch',600,260), lamp=make('lamp',600,500);
   battery.value='6 V';battery.name=translate('Battery · 6 V');
@@ -897,6 +920,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={transistorExample,lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 

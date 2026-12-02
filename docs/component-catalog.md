@@ -1,6 +1,6 @@
 # Component catalog
 
-PiWire contains **96 drawing templates**, grouped into ten categories. Fifteen templates currently have built-in DC simulation support; custom two-terminal symbols can select an existing model. All 62 new templates are drawing-only in this milestone.
+PiWire contains **96 drawing templates**, grouped into ten categories. Thirty templates currently have built-in DC simulation support; custom two-terminal symbols can select an existing model. Fifteen additional templates now have generic DC models; time-dependent devices and modules remain explicitly unsupported.
 
 ## Scope and standard references
 
@@ -8,7 +8,7 @@ This milestone covers electronics and Raspberry Pi circuits. It does not claim c
 
 ## Using the catalog
 
-Filter by category or search by name, type identifier or terminal label. English and German component names are searchable in either interface language. The inspector identifies the current model support and the meaning/unit of the value field. Additional numeric properties have validated ranges and are saved with the drawing. **Lamp rated power now affects its resistive DC model.** Other additional properties, including source current limit, initial capacitor voltage and wiper position, remain drawing data only. The inspector identifies such stored-only values.
+Filter by category or search by name, type identifier or terminal label. English and German component names are searchable in either interface language. The inspector identifies the current model support and the meaning/unit of the value field. Additional numeric properties have validated ranges and are saved with the drawing. **Lamp rated power, wiper position, thermistor/light inputs and transistor parameters affect their DC models.** Other additional properties, including source current limit and initial capacitor voltage, remain drawing data only. The inspector identifies such stored-only values.
 
 ## Inventory
 
@@ -37,13 +37,13 @@ Terminal keys in project files are zero-based indices in the order listed below,
 | `resistor` | Resistor | 1, 2 | Built-in DC |
 | `capacitor` | Capacitor | 1, 2 | Drawing only |
 | `elco` | Electrolytic capacitor | +, − | Drawing only |
-| `pot` | Potentiometer | 1, 2, W | Drawing only |
+| `pot` | Potentiometer | 1, 2, W | Generic DC |
 | `inductor` | Inductor | 1, 2 | Drawing only |
 | `transformer` | Transformer | P1, P2, S1, S2 | Drawing only |
-| `rheostat` | Variable resistor | 1, W | Drawing only |
-| `ldr` | Photoresistor (LDR) | 1, 2 | Drawing only |
-| `ntc` | NTC thermistor | 1, 2 | Drawing only |
-| `ptc` | PTC thermistor | 1, 2 | Drawing only |
+| `rheostat` | Variable resistor | 1, W | Generic DC |
+| `ldr` | Photoresistor (LDR) | 1, 2 | Generic DC |
+| `ntc` | NTC thermistor | 1, 2 | Generic DC |
+| `ptc` | PTC thermistor | 1, 2 | Generic DC |
 | `varistor` | Varistor | 1, 2 | Drawing only |
 | `variableCapacitor` | Variable capacitor | 1, 2 | Drawing only |
 | `variableInductor` | Variable inductor | 1, 2 | Drawing only |
@@ -54,17 +54,17 @@ Terminal keys in project files are zero-based indices in the order listed below,
 | --- | --- | --- | --- |
 | `led` | LED | A, K | Built-in DC |
 | `diode` | Diode | A, K | Built-in DC |
-| `npn` | NPN transistor | B, C, E | Drawing only |
-| `mosfet` | N-channel MOSFET | G, D, S | Drawing only |
-| `zener` | Zener diode | A, K | Drawing only |
-| `schottky` | Schottky diode | A, K | Drawing only |
+| `npn` | NPN transistor | B, C, E | Generic DC |
+| `mosfet` | N-channel MOSFET | G, D, S | Generic DC |
+| `zener` | Zener diode | A, K | Generic DC |
+| `schottky` | Schottky diode | A, K | Generic DC |
 | `photodiode` | Photodiode | A, K | Drawing only |
 | `varicap` | Varactor diode | A, K | Drawing only |
-| `bridge` | Bridge rectifier | AC1, AC2, +, − | Drawing only |
-| `pnp` | PNP transistor | B, C, E | Drawing only |
-| `pmosfet` | P-channel MOSFET | G, D, S | Drawing only |
-| `njfet` | N-channel JFET | G, D, S | Drawing only |
-| `pjfet` | P-channel JFET | G, D, S | Drawing only |
+| `bridge` | Bridge rectifier | AC1, AC2, +, − | Generic DC |
+| `pnp` | PNP transistor | B, C, E | Generic DC |
+| `pmosfet` | P-channel MOSFET | G, D, S | Generic DC |
+| `njfet` | N-channel JFET | G, D, S | Generic DC |
+| `pjfet` | P-channel JFET | G, D, S | Generic DC |
 | `phototransistor` | Phototransistor | C, E | Drawing only |
 | `thyristor` | Thyristor (SCR) | A, K, G | Drawing only |
 | `triac` | Triac | MT1, MT2, G | Drawing only |
@@ -97,7 +97,7 @@ Terminal keys in project files are zero-based indices in the order listed below,
 | `fuse` | Fuse | 1, 2 | Drawing only |
 | `connector` | Connector | 1, 2, 3, 4 | Drawing only |
 | `acSupply` | AC voltage source | +, − | Drawing only |
-| `currentSource` | DC current source | +, − | Drawing only |
+| `currentSource` | DC current source | +, − | Generic DC |
 | `pulseSource` | Pulse voltage source | +, − | Drawing only |
 | `vcvs` | Voltage-controlled voltage source | OUT+, OUT−, CTRL+, CTRL− | Drawing only |
 | `vccs` | Voltage-controlled current source | OUT+, OUT−, CTRL+, CTRL− | Drawing only |
@@ -182,7 +182,7 @@ Named devices are functional connection templates. VCC/GND/OUT may normalize dev
 
 1. Catalog milestone: 96 templates, categories, properties and explicit model coverage.
 2. Simulation hardening: complete-model preflight, Pi-free battery/switch/lamp workflow, lamp model, isolated voltage references and failure-state cleanup.
-3. Implement models for the remaining catalog, then transient simulation, stateful loads and concrete peripheral protocols.
+3. Additional models: **3a generic DC devices implemented** (see [model definitions](dc-models.md)); next, time-domain simulation and plots, followed by stateful loads, logic and concrete peripheral protocols. These remaining stages are not included in 3a.
 4. Improve plots and workflow. Net labels, bus routing, hierarchical schematics and automatic relay assembly linkage are separate editor work.
 
 Do not treat a drawing-only component as an electrical model. Unsupported parts now block calculation. The desktop and MCP never calculate a partial circuit while silently omitting these parts.

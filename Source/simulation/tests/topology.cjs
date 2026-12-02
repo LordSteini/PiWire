@@ -28,7 +28,7 @@ assert.equal(analysis.ready,true);assert.equal(analysis.hasPi,false);
 assert.equal(analysis.supported,3);assert.equal(analysis.total,3);
 assert.deepEqual(analysis.circuit.parts.find(p=>p.kind==='lamp').parameters,{ratedPower:1});
 assert.equal(analysis.issues.length,0);
-const unsupported=C.make('npn',300,300);lamp.parts.push(unsupported);
+const unsupported=C.make('capacitor',300,300);lamp.parts.push(unsupported);
 assert.equal(S.analyze(lamp).ready,false);
 assert(S.analyze(lamp).issues.some(i=>i.code==='unsupported'&&i.part===unsupported.id&&i.severity==='error'));
 const openLamp=C.lampExample();openLamp.wires.pop();

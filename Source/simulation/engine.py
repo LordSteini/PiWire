@@ -9,9 +9,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import dc_models
 
 PHYSICAL = {3:2,5:3,7:4,8:14,10:15,11:17,12:18,13:27,15:22,16:23,18:24,19:10,21:9,22:25,23:11,24:8,26:7,27:0,28:1,29:5,31:6,32:12,33:13,35:19,36:16,37:26,38:20,40:21}
-MODELS = {'none','pi','resistor','lamp','led','diode','switch','button','closedSwitch','changeover','ground','junction','supply','battery','voltmeter','ammeter'}
+MODELS = {'none','pi','resistor','lamp','led','diode','switch','button','closedSwitch','changeover','ground','junction','supply','battery','voltmeter','ammeter'} | set(dc_models.SPECS)
 
 
 def runtime_directory():
@@ -72,7 +73,7 @@ class Circuit:
             ids.add(part['id'])
             if not isinstance(part.get('nodes'),list) or len(part['nodes'])>40 or any(type(n)!=int or not 0<=n<self.node_count for n in part['nodes']):
                 raise ValueError('Invalid terminal')
-            expected={'pi':None,'ground':1,'junction':1,'none':None,'changeover':3}.get(part['model'],2)
+            expected={'pi':None,'ground':1,'junction':1,'none':None,'changeover':3}.get(part['model'],dc_models.TERMINALS.get(part['model'],2))
             if expected is not None and len(part['nodes'])!=expected:
                 raise ValueError('Incorrect model terminal count')
             if part['model']=='pi':
@@ -109,7 +110,7 @@ class Circuit:
         result=[]
         for group,nodes in groups.items():
             if find(0)==group:continue
-            source=next((p for p in self.parts if p['model'] in ('battery','supply') and p['nodes'][1] in nodes),None)
+            source=next((p for p in self.parts if p['model'] in ('battery','supply','currentSource') and p['nodes'][1] in nodes),None)
             result.append({'node':source['nodes'][1] if source else min(nodes),'part':source['id'] if source else None})
         return result
 
@@ -120,7 +121,9 @@ class Circuit:
         for part in self.parts:
             model=part['model']
             try:
-                if model=='resistor':
+                if model in dc_models.SPECS:
+                    values[part['id']]=dc_models.prepare(part,number)
+                elif model=='resistor':
                     value=number(part.get('value'),r'(?:Ω|ohm|Ohm)')
                     if value<=0:raise ValueError('Resistance must be positive')
                     values[part['id']]=value
@@ -144,7 +147,7 @@ class Circuit:
         for i,reference in enumerate(self.references):
             lines.append(f'Vreference{i} {reference["node"]} 0 0')
             self.warnings.append({'code':'automatic-reference',**reference})
-        if not any(p['model'] in ('pi','battery','supply') for p in self.parts):self.warnings.append({'code':'no-source'})
+        if not any(p['model'] in ('pi','battery','supply','currentSource') for p in self.parts):self.warnings.append({'code':'no-source'})
         for i,part in enumerate(self.parts):
             model=part['model'];ns=part['nodes'];a=ns[0] if ns else 0;b=ns[1] if len(ns)>1 else 0
             if model=='pi':
@@ -158,6 +161,10 @@ class Circuit:
                         elif state['pull']!='off':lines += [f'Vpull{gpio} pull{gpio} 0 {3.3 if state["pull"]=="up" else 0}',f'Rpull{gpio} pull{gpio} {n} 50000']
                 continue
             if model in ('ground','junction'):continue
+            if model in dc_models.SPECS:
+                device,probes,main=dc_models.netlist(part,i,values[part['id']]);lines.extend(device)
+                measurements.append((part,probes,ns[main[0]],ns[main[1]],main))
+                continue
             probe=f'Vprobe{i}';internal=f'm{i}'
             lines.append(f'{probe} {a} {internal} 0')
             if model in ('resistor','lamp'):lines.append(f'Rpart{i} {internal} {b} {values[part["id"]]}')
@@ -173,7 +180,7 @@ class Circuit:
             elif model in ('led','diode'):
                 saturation=1e-20 if model=='led' else 2.52e-9
                 lines += [f'Dpart{i} {internal} {b} model{i}',f'.model model{i} D(Is={saturation} N={2 if model=="led" else 1.75} Rs=2)']
-            measurements.append((part,probe.lower(),a,b))
+            measurements.append((part,[(probe.lower(),a),(None,b)],a,b,(0,1)))
         for n in range(1,self.node_count):lines.append(f'Rleak{n} {n} 0 1e12')
         lines += ['Vdummy dummy 0 0','Rdummy dummy 0 1e12','.control','set filetype=ascii','set no_mem_check','op','write result.raw all','quit','.endc','.end']
         return '\n'.join(lines)+'\n',measurements
@@ -208,9 +215,17 @@ class Circuit:
         required.update(line.split()[0].lower()+'#branch' for line in netlist.splitlines() if line.startswith('V'))
         if not required.issubset(values):raise RuntimeError('ngspice returned incomplete circuit measurements')
         self.values=values;self.measurements=[]
-        for part,probe,a,b in measurements:
-            voltage=self.voltage(a)-self.voltage(b);current=self.values[probe+'#branch'];power=voltage*current
+        for part,probes,a,b,main in measurements:
+            primary=main[0]
+            currents=[self.values[probe+'#branch'] if probe else -self.values[probes[0][0]+'#branch'] for probe,node in probes]
+            voltage=self.voltage(a)-self.voltage(b);current=currents[primary]
+            power=sum(self.voltage(node)*amp for (_,node),amp in zip(probes,currents))
             measurement={'id':part['id'],'model':part['model'],'voltage':voltage,'current':current,'power':power}
+            if part['model'] in dc_models.SPECS:
+                labels={'pot':['1','2','W'],'npn':['B','C','E'],'pnp':['B','C','E'],'mosfet':['G','D','S'],'pmosfet':['G','D','S'],'njfet':['G','D','S'],'pjfet':['G','D','S'],'bridge':['AC1','AC2','+','−']}.get(part['model'],['+','−'] if part['model']=='currentSource' else ['A','K'] if part['model'] in ('zener','schottky') else ['1','2'])
+                measurement['voltageTerminals']=[labels[main[0]],labels[main[1]]]
+                measurement['currentTerminal']=labels[primary]
+                measurement['terminals']=[{'label':label,'voltage':self.voltage(node),'current':amp} for label,(_,node),amp in zip(labels,probes,currents)]
             if not all(math.isfinite(x) for x in (voltage,current,power)):raise RuntimeError('Non-finite circuit measurement')
             if part['model']=='lamp':
                 rating=part.get('parameters',{}).get('ratedPower',1)

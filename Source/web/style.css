@@ -482,3 +482,5 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 #simulationStatus[data-state="error"],#simulationStatus[data-state="blocked"]{color:var(--danger)}
 #simulationCoverage[data-blocked="true"]{color:var(--danger);padding:8px;border:1px solid var(--error-line);border-radius:6px;background:var(--error-bg)}
 #simulationReference:empty{display:none}
+
+.terminal-readings {font-weight:normal}.terminal-readings div,.terminal-readings small {display:block;white-space:nowrap;font-size:10px}.simulation-example-actions {display:flex;flex-direction:column;gap:6px}

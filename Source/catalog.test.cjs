@@ -56,7 +56,8 @@ for(const item of C.catalog) {
   for(const value of [null,[],true,4])assert.throws(()=>C.validateParameters({...part,parameters:value}));
 }
 assert(supported.includes('lamp'));
-assert.deepEqual(supported.filter(kind=>kind!=='lamp'),legacy.filter(t=>t.supported).map(t=>t.kind),'Legacy simulation models are unchanged; lamp is explicitly supported');
+for(const t of legacy.filter(t=>t.supported))assert(supported.includes(t.kind),'Legacy model remains supported: '+t.kind);
+assert.equal(supported.length,30);
 let drawing={version:2,title:'Parameters',parts:[],wires:[]};
 drawing=Edit.apply(drawing,[{op:'add_part',kind:'lamp',id:'lamp',x:0,y:0,changes:{parameters:{ratedPower:2}}}]).project;
 assert.equal(drawing.parts[0].parameters.ratedPower,2);

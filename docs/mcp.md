@@ -71,3 +71,5 @@ The source smoke check uses Node.js on PATH and PiWire's staged Python/ngspice r
 If macOS code signing fails because a synced folder adds Finder metadata during a build, set `PIWIRE_MAC_BUILD_OUTPUT` to an unsynced local directory for the build and packaging commands.
 
 DC sessions return `state: "running"` and `active: true` until explicitly stopped, so contacts remain interactive. Python completion still reports `completed`; the circuit stays active for inspection until Stop. Stop and Reset clear measurement data. Unsupported components reject `simulation_start` instead of producing partial results. The lamp model uses `value` as rated voltage and `parameters.ratedPower` in watts (default 1 W, including custom two-terminal lamp symbols).
+
+The `transistor` project template creates a Pi-free potentiometer-controlled LED. New generic DC models use the same validated parameters as the editor. Multi-terminal measurements include `terminals` (currents positive into the device), `voltageTerminals`, and `currentTerminal`; `power` is the sum of all terminal powers. See [model definitions](dc-models.md).

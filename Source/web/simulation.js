@@ -29,7 +29,7 @@ while True:
 `;
 function simulationCall(action,payload={}) { return native('simulation',{action,payload}); }
 function simulationControls(){
-  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadLampCircuit'])$(id).disabled=simulationBusy;
+  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadLampCircuit','loadTransistorCircuit'])$(id).disabled=simulationBusy;
   $('simulationStart').disabled=simulationBusy||!simulationRuntimeReady||simulationAnalysis?.ready===false;
   $('simulationStop').disabled=simulationBusy||!simulationState?.active;
   $('simulationExecution').disabled=simulationBusy||!!simulationState?.active;
@@ -58,11 +58,13 @@ function simulationFailed(error,log=true) {
   simulationResult({state:'error',active:false,gpio:[],measurements:[],warnings:[],switches:{},failure:{kind:'circuit',message},console:log?message+'\n':''});
 }
 $('simulationExecution').onchange=()=>{simulationExecutionTouched=true;simulationLayout();};
-$('loadLampCircuit').onclick=()=>projectAction(async()=>{
+function loadCircuitExample(example){return projectAction(async()=>{
   if(!await mayDiscard())return;
   await simulationStop();await native('reset');
-  showProject(C.lampExample());await simulationSetMode(true);
-});
+  showProject(example());await simulationSetMode(true);
+});}
+$('loadLampCircuit').onclick=()=>loadCircuitExample(C.lampExample);
+$('loadTransistorCircuit').onclick=()=>loadCircuitExample(C.transistorExample);
 
 function simulationLog(text) {
   if(!text)return;
@@ -124,6 +126,7 @@ function simulationPaint() {
       text.setAttribute('x','0');text.setAttribute('y','68');text.setAttribute('text-anchor','middle');
       text.setAttribute('class','simulation-reading');
       text.textContent=`${measurement.voltage.toFixed(2)} V · ${(measurement.current*1000).toFixed(2)} mA`;
+      if(measurement.terminals?.length>2)text.textContent+=` (${measurement.voltageTerminals.join('–')} / I${measurement.currentTerminal})`;
       group.append(text);
     }
   }
@@ -146,7 +149,9 @@ function simulationResult(result) {
   if(simulationAnalysis)$('simulationCoverage').textContent=tr('{0} of {1} components have a model.',simulationAnalysis.supported,simulationAnalysis.total)+(simulationAnalysis.ready?'':' '+tr('Calculation blocked: missing model or wiring error.'));
   const rows=(result.measurements||[]).map(m=>{
     const part=doc.parts.find(p=>p.id===m.id);
-    return `<tr><td>${C.esc(part?.name||'')}</td><td>${m.voltage.toFixed(2)}</td><td>${(m.current*1000).toFixed(2)}</td><td>${(m.power*1000).toFixed(2)}</td></tr>`;
+    const name=C.esc(part?.name||'');
+    const terminals=m.terminals?.length>2?`<details class="terminal-readings"><summary>${name}</summary><small>${C.esc(m.voltageTerminals.join('–'))} · I(${C.esc(m.currentTerminal)})</small>${m.terminals.map(t=>`<div>${C.esc(t.label)}: ${t.voltage.toFixed(3)} V · ${(t.current*1000).toFixed(4)} mA</div>`).join('')}</details>`:name;
+    return `<tr><td>${terminals}</td><td>${m.voltage.toFixed(2)}</td><td>${(m.current*1000).toFixed(2)}</td><td>${(m.power*1000).toFixed(2)}</td></tr>`;
   });
   if(repaint)$('simulationMeasurements').innerHTML=rows.join('');
   const gpio=JSON.stringify(result.gpio||[]);

@@ -36,11 +36,15 @@ A solver timeout (5 seconds), missing runtime, invalid value or incomplete/non-f
 | Voltmeter / ammeter | High-impedance voltage and low-impedance current measurement |
 | Raspberry Pi | 3.3 V GPIO, 3.3/5 V rails, pull resistors and common grounds |
 
-Lamp brightness is proportional to calculated power relative to rated power, clamped to 0–100%. The lamp warns above 105% of rated power. This simple resistive model has no thermal inertia, cold-filament inrush or physical destruction. Changing the built-in lamp's rated power changes its electrical resistance. Other additional catalog properties remain drawing data only and are identified in the inspector.
+Lamp brightness is proportional to calculated power relative to rated power, clamped to 0–100%. The lamp warns above 105% of rated power. This simple resistive model has no thermal inertia, cold-filament inrush or physical destruction. Changing the built-in lamp's rated power changes its electrical resistance. Additional properties without an active model remain drawing data only and are identified in the inspector.
 
 Custom two-terminal symbols may select an available model. Terminal 1 maps to A/+ and terminal 2 to K/−. A custom lamp takes its rated voltage from `value` and uses the default 1 W rating. Raw SPICE statements are never accepted from value fields. Only wires and explicit junctions connect terminals; crossing lines alone do not connect. One Raspberry Pi per circuit is supported.
 
 Power follows the passive sign convention: positive power is absorbed by the component, negative power is delivered (for example by a battery). Tiny leakage through numerical stabilization and open-contact resistance can produce nonzero readings close to zero.
+
+## Additional generic DC devices
+
+Thirty catalog templates now have DC support. [Model definitions, parameters and measurement conventions](dc-models.md) cover potentiometers, rheostats, LDR/NTC/PTC resistors, Zener/Schottky diodes, bridges, NPN/PNP, N/P MOSFETs, N/P JFETs and current sources. Load the potentiometer–transistor example to control an LED by changing the wiper position in Draw and restarting Simulation. Multi-terminal rows expand to show every terminal current.
 
 ## Optional Python and GPIO
 
@@ -56,7 +60,7 @@ The traffic-light example uses BCM 17/27/22 for LEDs and BCM 23 for its button. 
 
 ## Accuracy and limits
 
-ngspice recalculates a DC operating point after changes. Capacitor/inductor transients, motor/relay dynamics, transistor models, CPU execution and time-domain plots belong to later milestones. PWM is an **averaged voltage**, not a pulse train, so nonlinear loads can behave differently from real hardware.
+ngspice recalculates a DC operating point after changes. Capacitor/inductor transients, motor/relay dynamics, CPU execution and time-domain plots belong to later milestones. PWM is an **averaged voltage**, not a pulse train, so nonlinear loads can behave differently from real hardware.
 
 GPIO drivers use a 3.3 V source and 50 Ω series resistance; pulls use 50 kΩ. Rails and external voltage sources use 0.05 Ω series resistance. Numerical leakage resistors stabilize nodes. Basic warnings use illustrative thresholds: LED current above 20 mA or reverse voltage below −5 V, resistor power above 0.25 W, GPIO output current above 16 mA, and lamp power above 105% of its rating. These are simplified models rather than manufacturer-certified board/component limits.
 

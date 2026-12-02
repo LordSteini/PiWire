@@ -320,6 +320,24 @@ const messages = {
 };
 
 const catalogMessages = {
+  "Load potentiometer–transistor example": "Beispiel Potentiometer–Transistor laden",
+  "Battery": "Batterie",
+  "Base control": "Basissteuerung",
+  "Base resistor": "Basiswiderstand",
+  "Generic NPN": "Generischer NPN",
+  "Potentiometer and transistor": "Potentiometer und Transistor",
+  "Generic semiconductor models: part labels do not load manufacturer data. Expand measurements to inspect terminal currents.": "Generische Halbleitermodelle: Typbezeichnungen laden keine Herstellerdaten. Messwerte aufklappen, um die Anschlussströme zu sehen.",
+  "Beta coefficient": "Beta-Koeffizient",
+  "Temperature coefficient": "Temperaturkoeffizient",
+  "Light exponent": "Lichtexponent",
+  "Dark resistance": "Dunkelwiderstand",
+  "DC current gain": "Gleichstromverstärkung",
+  "Threshold magnitude": "Betrag der Schwellenspannung",
+  "Transconductance parameter": "Steilheitsparameter",
+  "Pinch-off magnitude": "Betrag der Abschnürspannung",
+  "Resistance at 100 lx": "Widerstand bei 100 lx",
+  "Resistance at 25 °C": "Widerstand bei 25 °C",
+
   "Lamp model: rated-voltage resistance, no warm-up or filament temperature.": "Lampenmodell: Widerstand bei Nennspannung, ohne Aufwärmphase oder Glühfadentemperatur.",
   "New circuit": "Neue Schaltung",
   "Start with an empty drawing or a Raspberry Pi header.": "Mit einer leeren Zeichenfläche oder einem Raspberry-Pi-Header beginnen.",

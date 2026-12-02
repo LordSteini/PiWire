@@ -47,7 +47,7 @@ module.exports=async function checkSimulation(page,directory) {
   await page.screenshot({path:path.join(directory,'03-lamp-overload.png')});
 
   await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
-  await page.evaluate(()=>{const p=C.lampExample();p.parts.push(C.make('npn',300,500));showProject(p);});
+  await page.evaluate(()=>{const p=C.lampExample();p.parts.push(C.make('capacitor',300,500));showProject(p);});
   await page.locator('#simulateMode').click();
   await page.waitForFunction(()=>!simulationBusy);
   assert.equal(await page.locator('#simulationStart').isEnabled(),false);

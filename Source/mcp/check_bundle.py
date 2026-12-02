@@ -166,10 +166,20 @@ def check(base):
             assert image({**lamp_target,'simulation':True})!=before_lamp
             mcp.call('simulation_stop',lamp_target)
             assert mcp.call('simulation_poll',lamp_target)['measurements']==[]
-            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'npn','x':0,'y':0}]})
+            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'capacitor','x':0,'y':0}]})
             mcp.call('simulation_start',{**lamp_target,'revision':unsupported['revision'],'mode':'dc'},error='No simulation model')
             mcp.call('render',{**lamp_target,'simulation':True},error='Start a simulation')
             print('PASS: packaged Pi-free lamp, active DC session, current/brightness, stop and blocked partial simulation')
+            transistor_target={'target':{'path':'Transistor.piwire'}}
+            mcp.call('project_create',{'path':'Transistor.piwire','template':'transistor'})
+            transistor=mcp.call('project_read',transistor_target)
+            tstate=mcp.call('simulation_start',{**transistor_target,'revision':transistor['revision'],'mode':'dc'})
+            q=next(m for m in tstate['measurements'] if m['model']=='npn')
+            assert q['currentTerminal']=='C' and q['voltageTerminals']==['C','E']
+            assert len(q['terminals'])==3 and q['current']>.001
+            image({**transistor_target,'simulation':True})
+            mcp.call('simulation_stop',transistor_target)
+            print('PASS: packaged transistor template, multi-terminal currents and rendered simulation')
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
 
             def wait(predicate):

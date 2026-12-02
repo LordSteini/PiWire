@@ -22,7 +22,7 @@ function compile(project) {
   const node = (part,pin) => {const r=find(key(part,pin));if(!keys.has(r))keys.set(r,keys.size);return keys.get(r);};
   const parts = doc.parts.map(part => ({id:part.id, name:part.name, kind:part.kind,
     model:C.simulationInfo(part).model, value:part.value,
-    parameters:part.kind==='lamp'?C.parametersFor(part):undefined,
+    parameters:Object.fromEntries((C.template(part.kind)?.parameters||[]).filter(p=>p.simulated).map(p=>[p.key,part.parameters?.[p.key]??p.value])),
     color:part.color, nodes:C.ports(part).map(pin=>node(part.id,pin.key)),
     pins:part.kind==='pi' ? part.piPins : undefined}));
   if(parts.filter(p=>p.kind==='pi').length>1) throw Error('Simulation supports one Raspberry Pi per circuit.');

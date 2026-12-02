@@ -22,3 +22,7 @@ The release includes editor/catalog tests, a legacy terminal compatibility fixtu
 - Keep DC sessions interactive until Stop; Stop/Reset clears previous readings and disables contacts. Solver failures never leave stale or incomplete values displayed.
 
 [Simulation behavior, limits and validation](simulation.md). No transient models or new bus-device emulation are introduced.
+
+## Milestone 3a: additional DC models
+
+Fifteen more catalog templates have generic DC models, bringing coverage to thirty. Potentiometer/light/temperature and transistor parameters now affect the circuit. Multi-terminal measurements expose per-terminal currents and total absorbed power. The bundled potentiometer–transistor example demonstrates a controlled LED. These models are generic, not vendor models inferred from labels. Time-domain simulation and peripheral protocols remain subsequent stages. [Definitions and validation](dc-models.md).

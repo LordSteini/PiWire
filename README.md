@@ -39,7 +39,7 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 - **Project files and exports.** Save an editable `.piwire` project or create a monochrome A4 PDF or SVG. On macOS, PiWire registers as an editor for its project files and provides a document icon plus a Quick Look thumbnail extension.
 - **Settings and help.** Switch between German and English, control GitHub update checks, reopen the tour, or browse the help by topic.
 
-[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). New templates are drawing-only until their models are implemented. The lamp now has a resistive DC model driven by rated voltage/power; load the battery–switch–lamp example in Simulation.
+[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). Thirty templates have DC models, including potentiometers, light/temperature-dependent resistors, diode variants, bridges and bipolar/field-effect transistors. Load the battery–switch–lamp or potentiometer–transistor example in Simulation. [Model definitions and limitations](docs/dc-models.md).
 
 Simulation uses simplified electrical models. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
