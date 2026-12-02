@@ -3,7 +3,7 @@
   "title": "Potentiometer and transistor",
   "parts": [
     {
-      "id": "49e7c201-f9f0-4710-b515-b4f5b970d675",
+      "id": "75cf92b5-90aa-4feb-a741-4f2015868a35",
       "kind": "battery",
       "name": "Battery",
       "value": "5 V",
@@ -17,7 +17,7 @@
       "piPins": []
     },
     {
-      "id": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+      "id": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
       "kind": "pot",
       "name": "Base control",
       "value": "10 kΩ",
@@ -28,14 +28,14 @@
       ],
       "x": 500,
       "y": 240,
-      "rotation": 0,
+      "rotation": 180,
       "piPins": [],
       "parameters": {
         "position": 75
       }
     },
     {
-      "id": "6482db28-a2ac-4fed-a54c-a147f4ffe178",
+      "id": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
       "kind": "resistor",
       "name": "Base resistor",
       "value": "10 kΩ",
@@ -49,7 +49,7 @@
       "piPins": []
     },
     {
-      "id": "54f83ea8-8a86-4b89-9db6-4710c8298e04",
+      "id": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
       "kind": "npn",
       "name": "Generic NPN",
       "value": "",
@@ -64,7 +64,7 @@
       "piPins": []
     },
     {
-      "id": "24f96ad7-7d83-4758-ba8f-69ab80d126db",
+      "id": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
       "kind": "resistor",
       "name": "Widerstand",
       "value": "330 Ω",
@@ -78,7 +78,7 @@
       "piPins": []
     },
     {
-      "id": "2636977a-96de-4347-b8c8-0385e691b8f1",
+      "id": "b960991c-3174-4baa-aa40-c65955d88c36",
       "kind": "led",
       "name": "LED",
       "value": "",
@@ -95,13 +95,13 @@
   ],
   "wires": [
     {
-      "id": "bc093f05-cae5-444b-a93a-1ed028b2f6f1",
+      "id": "e37866e1-e950-46d1-b487-d9c24bde5f1e",
       "a": {
-        "part": "49e7c201-f9f0-4710-b515-b4f5b970d675",
+        "part": "75cf92b5-90aa-4feb-a741-4f2015868a35",
         "pin": "0"
       },
       "b": {
-        "part": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
         "pin": "0"
       },
       "color": "#263238",
@@ -109,33 +109,41 @@
       "bends": [
         {
           "x": 160,
+          "y": 240
+        },
+        {
+          "x": 160,
           "y": 80
         },
         {
-          "x": 420,
+          "x": 620,
           "y": 80
         },
         {
-          "x": 420,
+          "x": 620,
           "y": 240
         }
       ]
     },
     {
-      "id": "635fde6b-169b-4db5-ae24-bf3c12e052e6",
+      "id": "ae275a53-8c21-4d60-bbb6-37a3ae68254e",
       "a": {
-        "part": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
         "pin": "0"
       },
       "b": {
-        "part": "24f96ad7-7d83-4758-ba8f-69ab80d126db",
+        "part": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
         "pin": "0"
       },
       "color": "#263238",
       "manual": true,
       "bends": [
         {
-          "x": 420,
+          "x": 620,
+          "y": 240
+        },
+        {
+          "x": 620,
           "y": 80
         },
         {
@@ -149,13 +157,13 @@
       ]
     },
     {
-      "id": "0c7deaaf-d6d2-4998-a5f4-31f58c4a309d",
+      "id": "f5a1e3c7-ded8-4e73-8b22-a28e2e2f7bcd",
       "a": {
-        "part": "24f96ad7-7d83-4758-ba8f-69ab80d126db",
+        "part": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
         "pin": "1"
       },
       "b": {
-        "part": "2636977a-96de-4347-b8c8-0385e691b8f1",
+        "part": "b960991c-3174-4baa-aa40-c65955d88c36",
         "pin": "0"
       },
       "color": "#263238",
@@ -163,13 +171,13 @@
       "bends": []
     },
     {
-      "id": "3b7d58af-75f2-4f60-bdd0-eedf51f190db",
+      "id": "51588600-5fe8-432f-b818-865df727fae2",
       "a": {
-        "part": "2636977a-96de-4347-b8c8-0385e691b8f1",
+        "part": "b960991c-3174-4baa-aa40-c65955d88c36",
         "pin": "1"
       },
       "b": {
-        "part": "54f83ea8-8a86-4b89-9db6-4710c8298e04",
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
         "pin": "1"
       },
       "color": "#263238",
@@ -190,13 +198,13 @@
       ]
     },
     {
-      "id": "49f2feee-b548-49e7-8db2-5fd324f2b434",
+      "id": "25b609a0-2430-48a1-826a-b2839f63dd57",
       "a": {
-        "part": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
         "pin": "2"
       },
       "b": {
-        "part": "6482db28-a2ac-4fed-a54c-a147f4ffe178",
+        "part": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
         "pin": "0"
       },
       "color": "#263238",
@@ -209,13 +217,13 @@
       ]
     },
     {
-      "id": "482c8c24-d346-4ed2-8c2b-14259b9f88b6",
+      "id": "63b8d3ec-e545-4790-b417-710c38720ef3",
       "a": {
-        "part": "6482db28-a2ac-4fed-a54c-a147f4ffe178",
+        "part": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
         "pin": "1"
       },
       "b": {
-        "part": "54f83ea8-8a86-4b89-9db6-4710c8298e04",
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
         "pin": "0"
       },
       "color": "#263238",
@@ -223,13 +231,13 @@
       "bends": []
     },
     {
-      "id": "7a68beb6-2891-4952-8473-41a2ff62ce83",
+      "id": "102c5ba0-e6f9-4a73-ac40-ba16f35a2238",
       "a": {
-        "part": "49e7c201-f9f0-4710-b515-b4f5b970d675",
+        "part": "75cf92b5-90aa-4feb-a741-4f2015868a35",
         "pin": "1"
       },
       "b": {
-        "part": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
         "pin": "1"
       },
       "color": "#263238",
@@ -237,33 +245,41 @@
       "bends": [
         {
           "x": 320,
+          "y": 240
+        },
+        {
+          "x": 320,
           "y": 580
         },
         {
-          "x": 620,
+          "x": 380,
           "y": 580
         },
         {
-          "x": 620,
+          "x": 380,
           "y": 240
         }
       ]
     },
     {
-      "id": "f7c3628d-39b1-4f0e-9639-68bf69fbb7b1",
+      "id": "ce37161f-813f-4f95-b010-5817b4aa6d7b",
       "a": {
-        "part": "09d7b077-b9be-4b9b-99a7-867864d5ce45",
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
         "pin": "1"
       },
       "b": {
-        "part": "54f83ea8-8a86-4b89-9db6-4710c8298e04",
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
         "pin": "2"
       },
       "color": "#263238",
       "manual": true,
       "bends": [
         {
-          "x": 620,
+          "x": 380,
+          "y": 240
+        },
+        {
+          "x": 380,
           "y": 580
         },
         {

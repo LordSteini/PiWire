@@ -882,17 +882,17 @@ function tourExample() {
 
 function transistorExample() {
   const source=make('battery',240,240),pot=make('pot',500,240),base=make('resistor',760,400),q=make('npn',1020,400),load=make('resistor',880,160),led=make('led',1120,160);
-  source.name=translate('Battery');source.value='5 V';pot.name=translate('Base control');pot.value='10 kΩ';pot.parameters={position:75};
+  source.name=translate('Battery');source.value='5 V';pot.name=translate('Base control');pot.value='10 kΩ';pot.parameters={position:75};pot.rotation=180;
   base.name=translate('Base resistor');base.value='10 kΩ';q.name=translate('Generic NPN');q.value='';
   load.value='330 Ω';led.name='LED';led.value='';led.color='#c72b43';
   const wires=[];
   const wire=(a,ap,b,bp,bends=[])=>wires.push({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#263238',manual:true,bends});
-  wire(source,0,pot,0,[{x:160,y:80},{x:420,y:80},{x:420,y:240}]);
-  wire(pot,0,load,0,[{x:420,y:80},{x:800,y:80},{x:800,y:160}]);
+  wire(source,0,pot,0,[{x:160,y:240},{x:160,y:80},{x:620,y:80},{x:620,y:240}]);
+  wire(pot,0,load,0,[{x:620,y:240},{x:620,y:80},{x:800,y:80},{x:800,y:160}]);
   wire(load,1,led,0);wire(led,1,q,1,[{x:1220,y:160},{x:1220,y:300},{x:1040,y:300}]);
   wire(pot,2,base,0,[{x:500,y:400}]);wire(base,1,q,0);
-  wire(source,1,pot,1,[{x:320,y:580},{x:620,y:580},{x:620,y:240}]);
-  wire(pot,1,q,2,[{x:620,y:580},{x:1040,y:580}]);
+  wire(source,1,pot,1,[{x:320,y:240},{x:320,y:580},{x:380,y:580},{x:380,y:240}]);
+  wire(pot,1,q,2,[{x:380,y:240},{x:380,y:580},{x:1040,y:580}]);
   return {version:2,title:translate('Potentiometer and transistor'),parts:[source,pot,base,q,load,led],wires,simulation:{version:1,code:''}};
 }
 function lampExample() {
