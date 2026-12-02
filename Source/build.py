@@ -33,7 +33,7 @@ if platform in ('mac','mac-dev'):
  shutil.copytree(base/'simulation',app/'Resources/simulation',ignore=shutil.ignore_patterns('__pycache__','tests','.empty'))
  mcp_targets=['darwin-arm64' if host_platform.machine()=='arm64' else 'darwin-x64'] if development else ['darwin-arm64','darwin-x64']
  subprocess.run([sys.executable,str(base/'mcp/stage.py'),str(app/'Resources/mcp'),*mcp_targets],check=True)
- for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire','Beispiel-Lampe.piwire','Beispiel-Transistor.piwire'):
+ for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire','Beispiel-Lampe.piwire','Beispiel-Transistor.piwire','Beispiel-RC.piwire'):
   shutil.copy2(base/name,app/'Resources'/name)
  shutil.copy(base.parent/'LICENSE',app/'Resources/PiWire-LICENSE.txt')
  shutil.copy(base.parent/'docs/simulation.md',app/'Resources/Simulation-Guide.md')
@@ -102,7 +102,7 @@ elif platform in ['windows','linux']:
  for p in (base/'electron').glob('*'):
   if p.suffix in ('.cjs', '.json'):shutil.copy2(p,dest/p.name)
  (out/'resources/default_app.asar').unlink(missing_ok=True)
- for name in ('START-HERE.txt', 'START-HIER.txt', 'Beispiel-LED.piwire', 'Beispiel-Ampel.piwire', 'Beispiel-Lampe.piwire','Beispiel-Transistor.piwire', 'Beispiel-Schaltplan.svg'):
+ for name in ('START-HERE.txt', 'START-HIER.txt', 'Beispiel-LED.piwire', 'Beispiel-Ampel.piwire', 'Beispiel-Lampe.piwire','Beispiel-Transistor.piwire','Beispiel-RC.piwire', 'Beispiel-Schaltplan.svg'):
   shutil.copy2(base/name,out/name)
  launcher='Diagnose-PiWire.cmd' if platform=='windows' else 'start-piwire.sh'
  shutil.copy2(base/'launchers'/launcher,out/launcher)
@@ -110,7 +110,7 @@ elif platform in ['windows','linux']:
  shutil.rmtree(dest/'simulation',ignore_errors=True)
  shutil.copytree(base/'simulation',dest/'simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
  subprocess.run([sys.executable,str(base/'mcp/stage.py'),str(dest/'mcp'),'win-x64' if platform=='windows' else 'linux-x64'],check=True)
- for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire','Beispiel-Lampe.piwire','Beispiel-Transistor.piwire'):
+ for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire','Beispiel-Lampe.piwire','Beispiel-Transistor.piwire','Beispiel-RC.piwire'):
   shutil.copy2(base/name,dest/name)
  shutil.copy(base.parent/'docs/simulation.md',out/'Simulation-Guide.md')
  shutil.copy(base.parent/'docs/mcp.md',out/'MCP-Guide.md')

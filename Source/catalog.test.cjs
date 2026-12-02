@@ -57,7 +57,7 @@ for(const item of C.catalog) {
 }
 assert(supported.includes('lamp'));
 for(const t of legacy.filter(t=>t.supported))assert(supported.includes(t.kind),'Legacy model remains supported: '+t.kind);
-assert.equal(supported.length,30);
+assert.equal(supported.length,45);
 let drawing={version:2,title:'Parameters',parts:[],wires:[]};
 drawing=Edit.apply(drawing,[{op:'add_part',kind:'lamp',id:'lamp',x:0,y:0,changes:{parameters:{ratedPower:2}}}]).project;
 assert.equal(drawing.parts[0].parameters.ratedPower,2);

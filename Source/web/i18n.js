@@ -320,6 +320,28 @@ const messages = {
 };
 
 const catalogMessages = {
+  "Time domain": "Zeitverlauf",
+  "Duration (s)": "Dauer (s)",
+  "Samples": "Stützstellen",
+  "Use stored initial conditions": "Gespeicherte Anfangswerte verwenden",
+  "Choose initial contact states in the drawing. Run calculates a finite time interval without executing Python.": "Anfangszustände der Kontakte in der Zeichnung wählen. Starten berechnet einen endlichen Zeitabschnitt ohne Python auszuführen.",
+  "Measured component": "Bauteil für die Messkurve",
+  "Quantity": "Messgröße",
+  "Time cursor": "Zeitzeiger",
+  "Invalid time-domain settings.": "Ungültige Einstellungen für den Zeitverlauf.",
+  "Calculating time domain…": "Zeitverlauf wird berechnet …",
+  "Load RC charging example": "Beispiel RC-Ladung laden",
+  "RC charging": "RC-Ladung",
+  "Initial current": "Anfangsstrom",
+  "Primary inductance": "Primärinduktivität",
+  "Coupling coefficient": "Kopplungsfaktor",
+  "Winding resistance": "Wicklungswiderstand",
+  "Phase": "Phase",
+  "Delay": "Verzögerung",
+  "Current": "Strom",
+  "Power": "Leistung",
+  "Voltage": "Spannung",
+
   "Load potentiometer–transistor example": "Beispiel Potentiometer–Transistor laden",
   "Battery": "Batterie",
   "Base control": "Basissteuerung",

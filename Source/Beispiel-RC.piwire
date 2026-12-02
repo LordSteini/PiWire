@@ -1,0 +1,151 @@
+{
+  "version": 2,
+  "title": "RC charging",
+  "parts": [
+    {
+      "id": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+      "kind": "battery",
+      "name": "Battery",
+      "value": "5 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 300,
+      "y": 260,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+      "kind": "resistor",
+      "name": "Widerstand",
+      "value": "1 kΩ",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 600,
+      "y": 260,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+      "kind": "capacitor",
+      "name": "Kondensator",
+      "value": "10 µF",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 600,
+      "y": 500,
+      "rotation": 0,
+      "piPins": [],
+      "parameters": {
+        "initialVoltage": 0,
+        "ratedVoltage": 16
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "445b84dd-50bc-4e97-8a11-bc61100967fa",
+      "a": {
+        "part": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+        "pin": "0"
+      },
+      "b": {
+        "part": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "manual": true,
+      "bends": [
+        {
+          "x": 200,
+          "y": 260
+        },
+        {
+          "x": 200,
+          "y": 140
+        },
+        {
+          "x": 500,
+          "y": 140
+        },
+        {
+          "x": 500,
+          "y": 260
+        }
+      ]
+    },
+    {
+      "id": "c04dd41e-6223-4748-b8bf-747765bbc3dc",
+      "a": {
+        "part": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+        "pin": "1"
+      },
+      "b": {
+        "part": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "manual": true,
+      "bends": [
+        {
+          "x": 760,
+          "y": 260
+        },
+        {
+          "x": 760,
+          "y": 400
+        },
+        {
+          "x": 500,
+          "y": 400
+        },
+        {
+          "x": 500,
+          "y": 500
+        }
+      ]
+    },
+    {
+      "id": "bdb7ba62-d3df-4f16-b50a-0d0956eeb905",
+      "a": {
+        "part": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+        "pin": "1"
+      },
+      "b": {
+        "part": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "manual": true,
+      "bends": [
+        {
+          "x": 760,
+          "y": 500
+        },
+        {
+          "x": 760,
+          "y": 640
+        },
+        {
+          "x": 400,
+          "y": 640
+        },
+        {
+          "x": 400,
+          "y": 260
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": ""
+  }
+}

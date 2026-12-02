@@ -59,7 +59,7 @@ export class PythonHost {
         this.pending.delete(id);
         reject(Error('Simulation request timed out'));
         this.close();
-      }, 15_000);
+      }, action === 'transient' ? 30_000 : 15_000);
       this.pending.set(id, {
         reject: error => { clearTimeout(timeout); reject(error); },
         resolve: value => { clearTimeout(timeout); resolve(value); },

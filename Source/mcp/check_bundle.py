@@ -166,7 +166,7 @@ def check(base):
             assert image({**lamp_target,'simulation':True})!=before_lamp
             mcp.call('simulation_stop',lamp_target)
             assert mcp.call('simulation_poll',lamp_target)['measurements']==[]
-            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'capacitor','x':0,'y':0}]})
+            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'custom','x':0,'y':0}]})
             mcp.call('simulation_start',{**lamp_target,'revision':unsupported['revision'],'mode':'dc'},error='No simulation model')
             mcp.call('render',{**lamp_target,'simulation':True},error='Start a simulation')
             print('PASS: packaged Pi-free lamp, active DC session, current/brightness, stop and blocked partial simulation')
@@ -180,6 +180,17 @@ def check(base):
             image({**transistor_target,'simulation':True})
             mcp.call('simulation_stop',transistor_target)
             print('PASS: packaged transistor template, multi-terminal currents and rendered simulation')
+            rc_target={'target':{'path':'RC.piwire'}}
+            mcp.call('project_create',{'path':'RC.piwire','template':'rc'})
+            rc=mcp.call('project_read',rc_target);cap=next(p['id'] for p in rc['project']['parts'] if p['kind']=='capacitor')
+            tstate=mcp.call('simulation_transient',{**rc_target,'revision':rc['revision'],'options':{'duration':.05,'samples':101,'parts':[cap]}})
+            assert tstate['state']=='completed' and not tstate['active']
+            assert tstate['trace']['series'][0]['voltage'][-1]>4.9
+            early=mcp.call('simulation_trace_point',{**rc_target,'index':20})
+            assert abs(next(m['voltage'] for m in early['measurements'] if m['id']==cap)-3.1605)<.001
+            image({**rc_target,'simulation':True});mcp.call('simulation_stop',rc_target)
+            mcp.call('simulation_trace_point',{**rc_target,'index':20},error='Start the simulation')
+            print('PASS: packaged native time-domain trace, cursor, measured render and stop cleanup')
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
 
             def wait(predicate):

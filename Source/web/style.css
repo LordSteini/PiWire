@@ -484,3 +484,5 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 #simulationReference:empty{display:none}
 
 .terminal-readings {font-weight:normal}.terminal-readings div,.terminal-readings small {display:block;white-space:nowrap;font-size:10px}.simulation-example-actions {display:flex;flex-direction:column;gap:6px}
+
+#tracePlot svg {width:100%;height:auto;color:var(--ink)}#tracePlot text {fill:currentColor;font:11px system-ui}.trace-axis {stroke:currentColor;fill:none;stroke-width:1}.trace-line {stroke:#078a78;fill:none;stroke-width:2}.trace-cursor {stroke:#cb8b20;stroke-dasharray:3 3;fill:none}#traceCursor {width:100%}#traceTime {font-family:monospace;font-size:11px}

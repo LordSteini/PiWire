@@ -31,11 +31,11 @@ function simulationCall(action,payload={}) { return native('simulation',{action,
 function simulationControls(){
   for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadLampCircuit','loadTransistorCircuit'])$(id).disabled=simulationBusy;
   $('simulationStart').disabled=simulationBusy||!simulationRuntimeReady||simulationAnalysis?.ready===false;
-  $('simulationStop').disabled=simulationBusy||!simulationState?.active;
+  $('simulationStop').disabled=simulationBusy||(!simulationState?.active&&simulationState?.time===undefined);
   $('simulationExecution').disabled=simulationBusy||!!simulationState?.active;
 }
 function simulationLayout() {
-  const dc=$('simulationExecution').value==='dc';
+  const dc=$('simulationExecution').value!=='python';
   $('simulationPythonControls').hidden=dc;
   $('simulationGPIODetails').hidden=!simulationAnalysis?.hasPi;
   $('simulationMeasurementsDetails').open=dc;
@@ -99,27 +99,14 @@ function simulationPaint() {
       const triangle=group.querySelector('path[fill="currentColor"]');
       if(triangle)triangle.setAttribute('fill-opacity',String(.05+brightness*.9));
     }
-    if(['switch','button','closedSwitch','changeover'].includes(model)) {
+    if(['switch','button','closedSwitch','changeover','closedButton','dpst','dpdt'].includes(model)) {
       group.classList.add('simulation-switch');
-      group.setAttribute('role','button');group.setAttribute('tabindex',state.active&&state.nodes?'0':'-1');group.setAttribute('aria-disabled',String(!state.active||!state.nodes));
+      const contactReady=!!(state.active&&state.nodes)||$('simulationExecution').value==='transient'&&!simulationBusy;
+      group.setAttribute('role','button');group.setAttribute('tabindex',contactReady?'0':'-1');group.setAttribute('aria-disabled',String(!contactReady));
       group.setAttribute('aria-label',part.name);group.setAttribute('aria-pressed',String(!!state.switches?.[part.id]));
       const actuated=!!state.switches?.[part.id];
       if(actuated)group.classList.add('simulation-closed');
-      if(part.kind==='switch'&&actuated){
-        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')==='M-50 0H-19M19 0H50M-16 -2L16 -22');
-        blade?.setAttribute('d','M-50 0H-19M19 0H50M-18 0H18');
-      }
-      if(part.kind==='button'&&actuated){
-        const blade=document.createElementNS('http://www.w3.org/2000/svg','path');blade.setAttribute('d','M-18 0H18');group.append(blade);
-      }
-      if(part.kind==='changeover'){
-        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')?.startsWith('M-50 0H-19M-16 -2'));
-        blade?.setAttribute('d',`M-50 0H-18L20 ${actuated?-20:20}M22 -20H50M22 20H50`);
-      }
-      if(part.kind==='closedSwitch'&&actuated){
-        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')?.includes('M-18 0H18M-5 -15'));
-        blade?.setAttribute('d','M-50 0H-19M19 0H50M-18 0L16 -20M-5 -15L5 15');
-      }
+      const symbol=group.querySelector('.part-symbol');if(symbol)symbol.innerHTML=C.contactBody(part.kind,actuated);
     }
     if(measurement&&part.kind!=='junction') {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
@@ -132,6 +119,7 @@ function simulationPaint() {
   }
 }
 function simulationResult(result) {
+  if(result.time===undefined)window.clearTraceView?.();
   const newError=result.state==='error'&&(simulationState?.state!=='error'||simulationState?.errorLine!==result.errorLine);
   const visual=JSON.stringify([result.measurements,result.nodes,result.switches,result.warnings]);
   const repaint=visual!==simulationVisuals;
@@ -247,7 +235,7 @@ async function startSimulation({code=$('simulationCode').value, dc, workspace, o
   }catch(error){simulationProject=null;simulationFailed(error);throw error;}
   finally{simulationBusy=false;simulationControls();}
 }
-$('simulationStart').onclick=()=>startSimulation().catch(()=>{});
+$('simulationStart').onclick=()=>($('simulationExecution').value==='transient'?startTransient():startSimulation()).catch(()=>{});
 $('simulationStop').onclick=()=>simulationStop().catch(e=>simulationFailed(e));
 async function resetSimulation() {
   const result=await simulationStop('reset');
@@ -290,6 +278,7 @@ document.addEventListener('click',event=>{
 },true);
 let heldSimulationButton=null;
 async function simulationSwitch(part,closed) {
+  if(window.setTransientContact?.(part,closed))return simulationState;
   if(!simulationState?.nodes||!simulationState.active)throw Error('Start the simulation first');
   const epoch=simulationEpoch;
   const result=await simulationCall('switch',{part,closed});
@@ -302,8 +291,8 @@ $('canvas').addEventListener('pointerdown',event=>{
   event.stopImmediatePropagation();event.preventDefault();
   const part=doc.parts.find(p=>p.id===event.target.closest('[data-part]')?.dataset.part);
   const model=part?.simulationModel??part?.kind;
-  if(model==='button'){heldSimulationButton=part.id;switchFromEditor(part.id,true);}
-  else if(['switch','closedSwitch','changeover'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
+  if(['button','closedButton'].includes(model)){heldSimulationButton=part.id;switchFromEditor(part.id,true);}
+  else if(['switch','closedSwitch','changeover','dpst','dpdt'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
 },true);
 function releaseSimulationButton(){if(heldSimulationButton){const part=heldSimulationButton;heldSimulationButton=null;switchFromEditor(part,false);}}
 window.addEventListener('pointerup',releaseSimulationButton,true);
@@ -313,10 +302,10 @@ $('canvas').addEventListener('keydown',event=>{
   if(!simulationMode||![' ','Enter'].includes(event.key))return;
   const id=event.target.closest('[data-part]')?.dataset.part;
   const part=doc.parts.find(p=>p.id===id),model=part?.simulationModel??part?.kind;
-  if(!id||!['button','switch','closedSwitch','changeover'].includes(model))return;
+  if(!id||!['button','switch','closedSwitch','changeover','closedButton','dpst','dpdt'].includes(model))return;
   event.preventDefault();event.stopImmediatePropagation();
   if(event.repeat)return;
-  if(model==='button'){heldSimulationButton=id;switchFromEditor(id,true);}
+  if(['button','closedButton'].includes(model)){heldSimulationButton=id;switchFromEditor(id,true);}
   else switchFromEditor(id,!simulationState?.switches?.[id]);
 },true);
 window.addEventListener('keyup',event=>{if([' ','Enter'].includes(event.key))releaseSimulationButton();},true);

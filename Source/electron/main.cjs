@@ -156,7 +156,7 @@ case 'savePython': {
   await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
 }
 case 'simulation': {
-  if (!['status','start','stop','poll','switch','reset'].includes(data.action)) throw Error('Invalid simulation action');
+  if (!['status','start','stop','poll','switch','reset','transient','trace_point'].includes(data.action)) throw Error('Invalid simulation action');
   return simulation.request(data.action, data.payload || {});
 }
 case 'copyComponent': {

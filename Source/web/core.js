@@ -91,6 +91,7 @@ const additions = [
 for (const [kind,name,value,pins,category,glyph,positions] of additions) {
   catalog.push({kind,name,value,pins,category,glyph,positions});
 }
+const extendedModels = new Set(["capacitor", "elco", "variableCapacitor", "inductor", "variableInductor", "transformer", "acSupply", "pulseSource", "vcvs", "vccs", "ccvs", "cccs", "closedButton", "dpst", "dpdt"]);
 const additionalModels = new Set(['pot', 'rheostat', 'ldr', 'ntc', 'ptc', 'zener', 'schottky', 'bridge', 'npn', 'pnp', 'mosfet', 'pmosfet', 'njfet', 'pjfet', 'currentSource']);
 const legacyModels = new Set(['pi','resistor','lamp','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
 const legacyRoles = {
@@ -138,6 +139,21 @@ const parameterSchemas = {
   servo:[field('angle','Position','°',90,0,180)],
   relay:[field('coilVoltage','Rated coil voltage','V',5,0.001,1000000)],
 };
+parameterSchemas["capacitor"]=[{"key": "ratedVoltage", "label": "Rated voltage", "unit": "V", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["elco"]=[{"key": "ratedVoltage", "label": "Rated voltage", "unit": "V", "value": 16, "min": 0.001, "max": 1000000.0}, {"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["variableCapacitor"]=[{"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["inductor"]=[{"key": "seriesResistance", "label": "Series resistance", "unit": "Ω", "value": 0.1, "min": 0, "max": 1000000.0}, {"key": "initialCurrent", "label": "Initial current", "unit": "A", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["variableInductor"]=[{"key": "seriesResistance", "label": "Series resistance", "unit": "Ω", "value": 0.1, "min": 0, "max": 1000000.0}, {"key": "initialCurrent", "label": "Initial current", "unit": "A", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["transformer"]=[{"key": "ratio", "label": "Turns ratio N1/N2", "unit": "", "value": 1, "min": 1e-06, "max": 1000000.0}, {"key": "primaryInductance", "label": "Primary inductance", "unit": "H", "value": 0.1, "min": 1e-09, "max": 1000000.0}, {"key": "coupling", "label": "Coupling coefficient", "unit": "", "value": 0.999, "min": 0.001, "max": 0.999999}, {"key": "windingResistance", "label": "Winding resistance", "unit": "Ω", "value": 1, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["acSupply"]=[{"key": "frequency", "label": "Frequency", "unit": "Hz", "value": 50, "min": 1e-06, "max": 1000000000.0}, {"key": "phase", "label": "Phase", "unit": "°", "value": 0, "min": -360, "max": 360}];
+parameterSchemas["pulseSource"]=[{"key": "lowVoltage", "label": "Low voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}, {"key": "frequency", "label": "Frequency", "unit": "Hz", "value": 1000, "min": 1e-06, "max": 1000000000.0}, {"key": "dutyCycle", "label": "Duty cycle", "unit": "%", "value": 50, "min": 0, "max": 100}, {"key": "delay", "label": "Delay", "unit": "s", "value": 0, "min": 0, "max": 1000}];
+parameterSchemas["vcvs"]=[];
+parameterSchemas["vccs"]=[];
+parameterSchemas["ccvs"]=[];
+parameterSchemas["cccs"]=[];
+parameterSchemas["closedButton"]=[];
+parameterSchemas["dpst"]=[];
+parameterSchemas["dpdt"]=[];
 const blockLabels = {
   comparator:'COMP',regulator:'REG',sevenSegment:'7 SEG',and:'&',or:'≥1',not:'1',nand:'&',nor:'≥1',xor:'=1',xnor:'=1',
   schmitt:'1',tristate:'BUF',dff:'D FF',jkff:'JK FF',srLatch:'SR',counter:'CTR4',mux:'MUX',demux:'DEMUX',decoder:'DEC',clock:'CLK',
@@ -151,8 +167,8 @@ for (const item of catalog) {
   item.valueLabel = valueTypes[item.kind]?.[0] ?? 'Value / label';
   item.unit = valueTypes[item.kind]?.[1] ?? '';
   item.parameters = parameterSchemas[item.kind] ?? [];
-  for(const parameter of item.parameters)parameter.simulated=item.kind==='lamp'||additionalModels.has(item.kind);
-  item.simulation = {model:(legacyModels.has(item.kind)||additionalModels.has(item.kind))?item.kind:'none', status:(legacyModels.has(item.kind)||additionalModels.has(item.kind))?'dc':item.kind==='custom'?'assignable':'drawing'};
+  for(const parameter of item.parameters)parameter.simulated=item.kind==='lamp'||additionalModels.has(item.kind)||extendedModels.has(item.kind);
+  item.simulation = {model:(legacyModels.has(item.kind)||additionalModels.has(item.kind)||extendedModels.has(item.kind))?item.kind:'none', status:(legacyModels.has(item.kind)||additionalModels.has(item.kind)||extendedModels.has(item.kind))?'dc':item.kind==='custom'?'assignable':'drawing'};
   // No exact IEC symbol identifier is claimed without checking the normative entry.
   item.standard = {family:'IEC 60617', style:item.category==='boards'||item.kind==='custom'?'functional-block':'IEC-style', reference:null, verified:false};
 }
@@ -319,6 +335,15 @@ function readSymbol(raw) {
   return {version:1, name:raw.name.trim(), shapes, pins:terminals};
 }
 
+function contactBody(kind,actuated){
+  let markup=body(kind);
+  if(['switch','dpst'].includes(kind)&&actuated)markup=markup.replaceAll('M-50 0H-19M19 0H50M-16 -2L16 -22','M-50 0H-19M19 0H50M-18 0H18');
+  if(kind==='button'&&actuated)markup+='<path d="M-18 0H18"/>';
+  if(kind==='closedSwitch'&&actuated)markup=markup.replace('M-18 0H18M-5 -15','M-18 0L16 -20M-5 -15');
+  if(kind==='closedButton'&&actuated)markup=markup.replace('M-18 0H18M-5 -7','M-18 0L16 -20M-5 -7');
+  if(['changeover','dpdt'].includes(kind))markup=markup.replaceAll('M-50 0H-19M-16 -2L16 -22M22 -20H50M22 20H50',`M-50 0H-18L20 ${actuated?-20:20}M22 -20H50M22 20H50`);
+  return markup;
+}
 function shapeMarkup(shape) {
   const {type, x1, y1, x2, y2} = shape;
   if (type === 'line') return line(x1, y1, x2, y2);
@@ -765,7 +790,7 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
     } else {
       if (p.kind === 'led' && !printing) out += `<path d="M-16 -18L16 0L-16 18Z" fill="currentColor" fill-opacity="${reading ? .05 + brightness * .9 : .2}" stroke="none"/>`;
       if(p.kind==='lamp'&&reading?.lamp!==undefined&&!printing)out+=`<circle r="21" fill="#f4bd38" fill-opacity="${Math.max(0,Math.min(1,reading.lamp))}" stroke="none"/>`;
-      out += body(p.kind);
+      out += `<g class="part-symbol">${reading?contactBody(p.kind,!!reading.closed):body(p.kind)}</g>`;
       if (p.kind === 'resistor' && !p.hideValue && p.value) {
         const length = Array.from(p.value).length;
         const fit = length > 8 ? ' textLength="49" lengthAdjust="spacingAndGlyphs"' : '';
@@ -880,6 +905,16 @@ function tourExample() {
   return {version:2, title:translate('Beispiel: Ampel mit Fußgängertaster'), parts, wires};
 }
 
+function rcExample(){
+  const battery=make('battery',300,260),r=make('resistor',600,260),c=make('capacitor',600,500);
+  battery.name=translate('Battery');battery.value='5 V';r.value='1 kΩ';c.value='10 µF';c.parameters={initialVoltage:0,ratedVoltage:16};
+  const wire=(a,ap,b,bp,bends=[])=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',manual:true,bends});
+  return {version:2,title:translate('RC charging'),parts:[battery,r,c],wires:[
+    wire(battery,0,r,0,[{x:200,y:260},{x:200,y:140},{x:500,y:140},{x:500,y:260}]),
+    wire(r,1,c,0,[{x:760,y:260},{x:760,y:400},{x:500,y:400},{x:500,y:500}]),
+    wire(c,1,battery,1,[{x:760,y:500},{x:760,y:640},{x:400,y:640},{x:400,y:260}]),
+  ],simulation:{version:1,code:''}};
+}
 function transistorExample() {
   const source=make('battery',240,240),pot=make('pot',500,240),base=make('resistor',760,400),q=make('npn',1020,400),load=make('resistor',880,160),led=make('led',1120,160);
   source.name=translate('Battery');source.value='5 V';pot.name=translate('Base control');pot.value='10 kΩ';pot.parameters={position:75};pot.rotation=180;
@@ -920,6 +955,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={transistorExample,lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={contactBody,rcExample,transistorExample,lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 

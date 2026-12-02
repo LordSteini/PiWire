@@ -49,9 +49,18 @@
   <div class="simulation-heading"><b data-i18n="Simulation">Simulation</b><span id="simulationStatus" role="status" data-i18n="Bereit">Bereit</span></div>
   <div class="row"><button id="simulationStart" class="primary" data-i18n="Starten">Starten</button><button id="simulationStop" data-i18n="Stoppen">Stoppen</button><button id="simulationReset" data-i18n="Zurücksetzen">Zurücksetzen</button></div>
   <label for="simulationExecution" data-i18n="Simulation mode">Simulation mode</label>
-  <select id="simulationExecution"><option value="dc" data-i18n="Circuit only">Circuit only</option><option value="python" data-i18n="Circuit and Python">Circuit and Python</option></select>
+  <select id="simulationExecution"><option value="dc" data-i18n="Circuit only">Circuit only</option><option value="python" data-i18n="Circuit and Python">Circuit and Python</option><option value="transient" data-i18n="Time domain">Time domain</option></select>
   <p id="simulationCoverage" role="status"></p><p id="simulationReference" class="muted"></p>
-  <div class="simulation-example-actions"><button id="loadLampCircuit" data-i18n="Load battery–switch–lamp example">Load battery–switch–lamp example</button><button id="loadTransistorCircuit" data-i18n="Load potentiometer–transistor example">Load potentiometer–transistor example</button></div>
+  <div class="simulation-example-actions"><button id="loadLampCircuit" data-i18n="Load battery–switch–lamp example">Load battery–switch–lamp example</button><button id="loadTransistorCircuit" data-i18n="Load potentiometer–transistor example">Load potentiometer–transistor example</button><button id="loadRCCircuit" data-i18n="Load RC charging example">Load RC charging example</button></div>
+  <section id="transientControls" hidden>
+    <label><span data-i18n="Duration (s)">Duration (s)</span><input id="traceDuration" type="number" min="0.000000001" max="1000" step="any" value="0.05"></label>
+    <label><span data-i18n="Samples">Samples</span><input id="traceSamples" type="number" min="2" max="2001" step="1" value="501"></label>
+    <label><input id="traceInitial" type="checkbox" checked> <span data-i18n="Use stored initial conditions">Use stored initial conditions</span></label>
+    <p class="muted" data-i18n="Choose initial contact states in the drawing. Run calculates a finite time interval without executing Python.">Choose initial contact states in the drawing. Run calculates a finite time interval without executing Python.</p>
+    <label><span data-i18n="Measured component">Measured component</span><select id="tracePart"></select></label>
+    <label><span data-i18n="Quantity">Quantity</span><select id="traceQuantity"><option value="voltage" data-i18n="Voltage">Voltage</option><option value="current" data-i18n="Current">Current</option><option value="power" data-i18n="Power">Power</option></select></label>
+    <div id="traceView" hidden><div id="tracePlot"></div><label><span data-i18n="Time cursor">Time cursor</span><input id="traceCursor" type="range" min="0" max="500" value="500" step="1"></label><output id="traceTime"></output></div>
+  </section>
   <div id="simulationPythonControls">
   <div class="simulation-code-actions"><button id="openPython" data-i18n="Python öffnen …">Python öffnen …</button><button id="savePython" data-i18n="Python speichern …">Python speichern …</button></div>
   <label for="simulationExample" data-i18n="Beispielprogramm">Beispielprogramm</label>
@@ -294,5 +303,5 @@
     <button id="tourNext" class="primary" data-i18n="Weiter">Weiter</button>
   </div>
 </section>
-<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="project-edit.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script><script src="mcp.js"></script></body></html>
+<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="project-edit.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="transient.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script><script src="mcp.js"></script></body></html>
 

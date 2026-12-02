@@ -10,9 +10,10 @@ import subprocess
 import sys
 import tempfile
 import dc_models
+import extended_models
 
 PHYSICAL = {3:2,5:3,7:4,8:14,10:15,11:17,12:18,13:27,15:22,16:23,18:24,19:10,21:9,22:25,23:11,24:8,26:7,27:0,28:1,29:5,31:6,32:12,33:13,35:19,36:16,37:26,38:20,40:21}
-MODELS = {'none','pi','resistor','lamp','led','diode','switch','button','closedSwitch','changeover','ground','junction','supply','battery','voltmeter','ammeter'} | set(dc_models.SPECS)
+MODELS = {'none','pi','resistor','lamp','led','diode','switch','button','closedSwitch','changeover','ground','junction','supply','battery','voltmeter','ammeter'} | set(dc_models.SPECS) | set(extended_models.SPECS)
 
 
 def runtime_directory():
@@ -73,7 +74,7 @@ class Circuit:
             ids.add(part['id'])
             if not isinstance(part.get('nodes'),list) or len(part['nodes'])>40 or any(type(n)!=int or not 0<=n<self.node_count for n in part['nodes']):
                 raise ValueError('Invalid terminal')
-            expected={'pi':None,'ground':1,'junction':1,'none':None,'changeover':3}.get(part['model'],dc_models.TERMINALS.get(part['model'],2))
+            expected={'pi':None,'ground':1,'junction':1,'none':None,'changeover':3}.get(part['model'],dc_models.TERMINALS.get(part['model'],extended_models.TERMINALS.get(part['model'],2)))
             if expected is not None and len(part['nodes'])!=expected:
                 raise ValueError('Incorrect model terminal count')
             if part['model']=='pi':
@@ -101,7 +102,9 @@ class Circuit:
             return n
         def join(a,b):parent[find(a)]=find(b)
         for part in self.parts:
-            if part['model'] in ('none','ground','junction'):continue
+            if part['model'] in ('none','ground','junction','connector'):continue
+            if part['model'] in ('transformer','vcvs','vccs','ccvs','cccs'):
+                join(part['nodes'][0],part['nodes'][1]);join(part['nodes'][2],part['nodes'][3]);continue
             ns=part['nodes']
             for n in ns[1:]:join(ns[0],n)
             if part['model']=='pi':join(ns[0],0)
@@ -110,7 +113,7 @@ class Circuit:
         result=[]
         for group,nodes in groups.items():
             if find(0)==group:continue
-            source=next((p for p in self.parts if p['model'] in ('battery','supply','currentSource') and p['nodes'][1] in nodes),None)
+            source=next((p for p in self.parts if p['model'] in ('battery','supply','currentSource','acSupply','pulseSource') and p['nodes'][1] in nodes),None)
             result.append({'node':source['nodes'][1] if source else min(nodes),'part':source['id'] if source else None})
         return result
 
@@ -121,7 +124,9 @@ class Circuit:
         for part in self.parts:
             model=part['model']
             try:
-                if model in dc_models.SPECS:
+                if model in extended_models.SPECS:
+                    values[part['id']]=extended_models.prepare(part,number)
+                elif model in dc_models.SPECS:
                     values[part['id']]=dc_models.prepare(part,number)
                 elif model=='resistor':
                     value=number(part.get('value'),r'(?:Ω|ohm|Ohm)')
@@ -147,7 +152,7 @@ class Circuit:
         for i,reference in enumerate(self.references):
             lines.append(f'Vreference{i} {reference["node"]} 0 0')
             self.warnings.append({'code':'automatic-reference',**reference})
-        if not any(p['model'] in ('pi','battery','supply','currentSource') for p in self.parts):self.warnings.append({'code':'no-source'})
+        if not any(p['model'] in ('pi','battery','supply','currentSource','acSupply','pulseSource') for p in self.parts):self.warnings.append({'code':'no-source'})
         for i,part in enumerate(self.parts):
             model=part['model'];ns=part['nodes'];a=ns[0] if ns else 0;b=ns[1] if len(ns)>1 else 0
             if model=='pi':
@@ -161,6 +166,10 @@ class Circuit:
                         elif state['pull']!='off':lines += [f'Vpull{gpio} pull{gpio} 0 {3.3 if state["pull"]=="up" else 0}',f'Rpull{gpio} pull{gpio} {n} 50000']
                 continue
             if model in ('ground','junction'):continue
+            if model in extended_models.SPECS:
+                device,probes,main=extended_models.netlist(part,i,values[part['id']],self.switches.get(part['id'],False));lines.extend(device)
+                measurements.append((part,probes,ns[main[0]],ns[main[1]],main))
+                continue
             if model in dc_models.SPECS:
                 device,probes,main=dc_models.netlist(part,i,values[part['id']]);lines.extend(device)
                 measurements.append((part,probes,ns[main[0]],ns[main[1]],main))
@@ -214,15 +223,21 @@ class Circuit:
         required={f'v({n})' for n in range(1,self.node_count)}
         required.update(line.split()[0].lower()+'#branch' for line in netlist.splitlines() if line.startswith('V'))
         if not required.issubset(values):raise RuntimeError('ngspice returned incomplete circuit measurements')
+        self._measure(values,measurements,self.warnings)
+        self.cache=netlist
+        return self.snapshot()
+
+    def _measure(self,values,measurements,warnings):
+        self.warnings=list(warnings)
         self.values=values;self.measurements=[]
         for part,probes,a,b,main in measurements:
             primary=main[0]
             currents=[self.values[probe+'#branch'] if probe else -self.values[probes[0][0]+'#branch'] for probe,node in probes]
             voltage=self.voltage(a)-self.voltage(b);current=currents[primary]
-            power=sum(self.voltage(node)*amp for (_,node),amp in zip(probes,currents)) if part['model'] in dc_models.SPECS else voltage*current
+            power=sum(self.voltage(node)*amp for (_,node),amp in zip(probes,currents)) if part['model'] in dc_models.SPECS or part['model'] in extended_models.SPECS else voltage*current
             measurement={'id':part['id'],'model':part['model'],'voltage':voltage,'current':current,'power':power}
-            if part['model'] in dc_models.SPECS:
-                labels={'pot':['1','2','W'],'npn':['B','C','E'],'pnp':['B','C','E'],'mosfet':['G','D','S'],'pmosfet':['G','D','S'],'njfet':['G','D','S'],'pjfet':['G','D','S'],'bridge':['AC1','AC2','+','−']}.get(part['model'],['+','−'] if part['model']=='currentSource' else ['A','K'] if part['model'] in ('zener','schottky') else ['1','2'])
+            if part['model'] in dc_models.SPECS or part['model'] in extended_models.SPECS:
+                labels=extended_models.LABELS.get(part['model']) or {'pot':['1','2','W'],'npn':['B','C','E'],'pnp':['B','C','E'],'mosfet':['G','D','S'],'pmosfet':['G','D','S'],'njfet':['G','D','S'],'pjfet':['G','D','S'],'bridge':['AC1','AC2','+','−']}.get(part['model'],['+','−'] if part['model']=='currentSource' else ['A','K'] if part['model'] in ('zener','schottky') else ['1','2'])
                 measurement['voltageTerminals']=[labels[main[0]],labels[main[1]]]
                 measurement['currentTerminal']=labels[primary]
                 measurement['terminals']=[{'label':label,'voltage':self.voltage(node),'current':amp} for label,(_,node),amp in zip(labels,probes,currents)]
@@ -236,8 +251,6 @@ class Circuit:
             if part['model']=='resistor' and abs(power)>0.25:self.warnings.append({'code':'overload','part':part['id']})
         for gpio,state in self.gpio.items():
             if state['mode']=='out' and abs(self.values.get(f'vgpio{gpio}#branch',0))>0.016:self.warnings.append({'code':'gpio-overload','gpio':gpio})
-        self.cache=netlist
-        return self.snapshot()
 
     def voltage(self,node):return 0.0 if node==0 else self.values.get(f'v({node})',0.0)
 

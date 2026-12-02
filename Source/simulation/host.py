@@ -8,13 +8,15 @@ import subprocess
 import sys
 import threading
 from engine import Circuit, executable
+from transient import Trace
+import extended_models
 
 sys.path.insert(0,str(Path(__file__).parent/'vendor'))
 
 
 class Host:
     def __init__(self):
-        self.lock=threading.RLock();self.circuit=None;self.worker=None;self.logs=[];self.state='idle';self.generation=0;self.error_line=None;self.active=False;self.failure=None
+        self.lock=threading.RLock();self.circuit=None;self.worker=None;self.logs=[];self.state='idle';self.generation=0;self.error_line=None;self.active=False;self.failure=None;self.trace=None
     def stop(self):
         with self.lock:
             self.generation+=1
@@ -35,7 +37,7 @@ class Host:
                 child.wait(timeout=5)
                 child.stdin.close();child.stdout.close()
             self.state='idle';self.error_line=None
-            self.circuit=None;self.active=False;self.failure=None
+            self.circuit=None;self.active=False;self.failure=None;self.trace=None
     def start(self,data):
         if not isinstance(data,dict) or type(data.get('dc',False)) is not bool:raise ValueError('Invalid simulation start request')
         code=data.get('code')
@@ -77,7 +79,7 @@ class Host:
     def poll(self):
         with self.lock:
             try:
-                result=self.circuit.solve() if self.circuit else {'gpio':[],'measurements':[],'warnings':[],'switches':{}}
+                result=self.trace.point(self.trace.cursor) if self.trace else self.circuit.solve() if self.circuit else {'gpio':[],'measurements':[],'warnings':[],'switches':{}}
             except Exception as error:
                 self.stop();self.state='error';self.failure={'kind':'circuit','message':str(error)}
                 self.logs.append(str(error)+'\n')
@@ -87,6 +89,21 @@ class Host:
     def action(self,action,data):
         if action=='status':return {'ngspice':bool(executable()),'gpiozero':importlib.util.find_spec('gpiozero') is not None,'python':sys.version.split()[0]}
         if action=='start':return self.start(data)
+        if action=='transient':
+            self.stop()
+            with self.lock:
+                self.logs=[]
+                try:
+                    candidate=Circuit(data['circuit']);trace=Trace(candidate,data.get('options',{}))
+                    self.circuit=candidate;self.trace=trace;self.state='completed'
+                    return {**trace.result(),'state':'completed','active':False,'console':'','errorLine':None}
+                except Exception:
+                    self.stop();raise
+        if action=='trace_point':
+            with self.lock:
+                if not self.trace:raise ValueError('Calculate a time-domain run first')
+                return {**self.trace.point(data.get('index')),'state':'completed','active':False,'console':'','errorLine':None}
+
         if action=='stop':self.stop();return self.poll()
         if action=='reset':
             self.stop()
@@ -98,7 +115,7 @@ class Host:
                 if not self.circuit or not self.active:raise ValueError('Start the simulation first')
                 if type(data.get('closed')) is not bool:raise ValueError('Switch state must be a boolean')
                 part=next((p for p in self.circuit.parts if p['id']==data.get('part')),None)
-                if not part or part['model'] not in ('switch','button','closedSwitch','changeover'):raise ValueError('Not a simulated switch')
+                if not part or part['model'] not in ('switch','button','closedSwitch','changeover',*extended_models.CONTACTS):raise ValueError('Not a simulated switch')
                 self.circuit.switches[part['id']]=data['closed']
             return self.poll()
         raise ValueError('Unknown simulation action')
