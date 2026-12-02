@@ -40,6 +40,8 @@ def main():
     sys.stdout=sys.stderr=Console()
     from adapters.rpigpio import install
     install(request)
+    from adapters.buses import install as install_buses
+    install_buses(request)
     try:
         from adapters.gpiozero_factory import install as install_gpiozero
         install_gpiozero(request)

@@ -73,3 +73,7 @@ If macOS code signing fails because a synced folder adds Finder metadata during 
 DC sessions return `state: "running"` and `active: true` until explicitly stopped, so contacts remain interactive. Python completion still reports `completed`; the circuit stays active for inspection until Stop. Stop and Reset clear measurement data. Unsupported components reject `simulation_start` instead of producing partial results. The lamp model uses `value` as rated voltage and `parameters.ratedPower` in watts (default 1 W, including custom two-terminal lamp symbols).
 
 The `transistor` project template creates a Pi-free potentiometer-controlled LED. New generic DC models use the same validated parameters as the editor. Multi-terminal measurements include `terminals` (currents positive into the device), `voltageTerminals`, and `currentTerminal`; `power` is the sum of all terminal powers. See [model definitions](dc-models.md).
+
+## Time-domain and functional bus tools
+
+`simulation_transient` accepts a target/revision and bounded options (`duration`, `samples`, `initial`, `parts`, `switches`); `simulation_trace_point` selects an index and returns all measurements from that time. `simulation_bus` accepts an I²C/SPI/UART transaction in an active DC/Python session, including a shared live document. Its request contains `protocol` and applicable `operation`, `bus`, `device`, `address`, `write`, `read`, `mode`, `speed`. Stop clears the session. Circuit templates include `rc`, `motor`, `logic`, `bus`, `adc`. [Model and API limits](simulation-completion.md).

@@ -39,11 +39,11 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 - **Project files and exports.** Save an editable `.piwire` project or create a monochrome A4 PDF or SVG. On macOS, PiWire registers as an editor for its project files and provides a document icon plus a Quick Look thumbnail extension.
 - **Settings and help.** Switch between German and English, control GitHub update checks, reopen the tour, or browse the help by topic.
 
-[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). Thirty templates have DC models, including potentiometers, light/temperature-dependent resistors, diode variants, bridges and bipolar/field-effect transistors. Load the battery–switch–lamp or potentiometer–transistor example in Simulation. [Model definitions and limitations](docs/dc-models.md).
+[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). 87 templates have electrical models; eight more have functional Python bus models. Run Pi-free circuits, RC/motor time traces, logic or the I²C/SPI examples. Custom symbols require an assigned model. [Complete model contracts and limits](docs/simulation-completion.md). [Model definitions and limitations](docs/dc-models.md).
 
 Simulation uses simplified electrical models. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
-## GPIO and DC simulation
+## Circuit, time-domain and GPIO simulation
 
 Switch to Simulation to run Python, press buttons in the schematic and inspect GPIO states and voltage/current/power. Python and ngspice are bundled. [Instructions, supported APIs and model limits](docs/simulation.md).
 

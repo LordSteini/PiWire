@@ -142,7 +142,7 @@ function createServer(workspace, python, live, version) {
     };
   });
   tool('project_create', 'Create a new project from a blank, LED or traffic-light template, or save a copy of a project.', {
-    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','circuit','lamp','transistor','rc','led','traffic_light']).optional(),
+    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','circuit','lamp','transistor','rc','motor','logic','bus','adc','led','traffic_light']).optional(),
     source: target.optional(),
   }, async args => {
     if (args.source && args.template) throw Error('Choose a project source or a template');
@@ -153,6 +153,10 @@ function createServer(workspace, python, live, version) {
     else if(args.template==='lamp')project=C.lampExample();
     else if(args.template==='transistor')project=C.transistorExample();
     else if(args.template==='rc')project=C.rcExample();
+    else if(args.template==='motor')project=C.motorExample();
+    else if(args.template==='logic')project=C.counterExample();
+    else if(args.template==='bus')project=C.busExample();
+    else if(args.template==='adc')project=C.adcExample();
     else {
       const fixture = args.template === 'led' ? 'Beispiel-LED.piwire' : 'Beispiel-Ampel.piwire';
       project = C.importDoc(parses(await readFile(new URL('../' + fixture, import.meta.url), 'utf8')));
@@ -225,14 +229,20 @@ function createServer(workspace, python, live, version) {
   const statusTarget = {target};
   tool('simulation_runtime', 'Check the bundled GPIO and ngspice runtime.', {}, () => python.request('status'));
   const traceOptions=z.object({duration:z.number().finite().min(1e-9).max(1000).optional(),samples:z.number().int().min(2).max(2001).optional(),initial:z.boolean().optional(),parts:z.array(id).min(1).max(8).optional(),switches:z.record(z.string(),z.boolean()).optional()}).strict();
+  const busRequest=z.object({protocol:z.enum(['i2c','spi','uart']),operation:z.enum(['init','transfer','available','purge']).optional(),bus:z.number().int().min(0).max(1).optional(),device:z.number().int().min(0).max(1).optional(),address:z.number().int().min(8).max(119).optional(),write:z.array(z.number().int().min(0).max(255)).max(2048).optional(),read:z.number().int().min(0).max(2048).optional(),mode:z.number().int().min(0).max(3).optional(),speed:z.number().finite().min(1).max(50000000).optional()}).strict();
+  tool('simulation_bus','Execute a functional I2C/SPI/UART transaction against a powered and correctly wired module in an active DC/Python session. This does not emulate serial bit timing.',{...statusTarget,request:busRequest},args=>serial(async()=>{
+    if(args.target.document)return live.request(args.target.document,'simulation_bus',args.request);
+    const run=running.get(args.target.path);if(!run)throw Error('Start a live simulation first');
+    const result=await run.host.request('bus',args.request);run.snapshot=await run.host.request('poll');return {result,revision:run.revision};
+  }),true,true);
   tool('simulation_transient','Calculate a finite native ngspice time-domain trace without executing Python. Explicit initial values are used by default. Choose 1–8 measured parts and inspect any sample with simulation_trace_point.',{...statusTarget,revision:rev,options:traceOptions.optional()},args=>serial(async()=>{
-    if(args.target.document)return live.request(args.target.document,'simulation_transient',{revision:args.revision,options:args.options??{}});
+    if(args.target.document)return live.request(args.target.document,'simulation_transient',{revision:args.revision,options:args.options});
     const data=await readProject(args.target);if(data.revision!==args.revision)throw conflict();
     const previous=running.get(data.path);
     if(!previous&&running.size>=8)throw Error('Stop one of the simulations before starting another');
     const host=previous?.host??new PythonHost(workspace.root);running.delete(data.path);
     try{
-      const snapshot=await host.request('transient',{circuit:Topology.compile(data.project),options:args.options??{}});
+      const snapshot=await host.request('transient',{circuit:Topology.compile(data.project),options:args.options??data.project.simulation?.traceOptions??{}});
       running.set(data.path,{host,snapshot,project:data.project,revision:data.revision});return {...snapshot,revision:data.revision};
     }catch(error){await host.close();throw error;}
   }),true,true);

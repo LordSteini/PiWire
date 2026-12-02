@@ -38,5 +38,5 @@ shorted.wires.push({id:C.id(),a:{part:source.id,pin:'0'},b:{part:source.id,pin:'
 assert.equal(S.analyze(shorted).ready,false);
 assert(S.analyze(shorted).issues.some(i=>i.code==='shorted-source'));
 assert.equal(C.template('lamp').parameters[0].simulated,true);
-assert.equal(C.template('battery').parameters[0].simulated,false);
+assert.equal(C.template('battery').parameters[0].simulated,true);
 console.log('PASS: Pi-free lamp topology, parameter transport, model coverage, missing connections and shorted-source preflight');

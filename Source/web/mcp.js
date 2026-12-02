@@ -123,11 +123,14 @@ async function handleMcpRequest({id, action, data}) {
       if (!await save(false, {mcpId: id, ...(data.path ? {mcpPath: data.path} : {})})) throw Error('Save was cancelled');
       return {revision: checkMcpRevision(share), dirty: JSON.stringify(doc) !== saved};
     }
+    case 'simulation_bus': {
+      const result=await simulationCall('bus',data);simulationResult(await simulationCall('poll'));return {result};
+    }
     case 'simulation_transient':
       await editingAllowed(share,data.revision,false);
       if(!simulationMode)await simulationSetMode(true);
       checkMcpRevision(share,data.revision);$('simulationExecution').value='transient';simulationLayout();
-      await startTransient(data.options??{},data.session);
+      await startTransient(data.options??doc.simulation?.traceOptions,data.session);
       if(share!==mcpShare){if(simulationRunOwner===data.session)await simulationStop();throw Error('Live document is no longer shared');}
       return {...mcpSimulationState(),revision};
     case 'simulation_trace_point': {

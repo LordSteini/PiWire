@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict');
 const path=require('node:path');
 module.exports=async function checkTransient(page,directory){
-  await page.locator('#simulateMode').click();await page.locator('#loadRCCircuit').click();
+  await page.locator('#simulateMode').click();await page.locator('#simulationCircuitExample').selectOption('rc');await page.locator('#loadCircuitExample').click();
   await page.waitForFunction(()=>!simulationBusy&&doc.parts.some(p=>p.kind==='capacitor'));
   assert.equal(await page.locator('#simulationExecution').inputValue(),'transient');
   assert.equal(await page.locator('#simulationPythonControls').isVisible(),false);
@@ -25,5 +25,6 @@ module.exports=async function checkTransient(page,directory){
   await page.locator('#simulationStart').click();await page.waitForFunction(()=>simulationState?.active);
   assert(Math.abs(await page.evaluate(()=>simulationState.measurements.find(m=>m.model==='capacitor').voltage)-5)<.001);
   await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
+  await page.evaluate(()=>showProject(C.rcExample()));
   console.log('PASS: native RC time-domain plot, analytical cursor readings, reset cleanup and DC equilibrium');
 };

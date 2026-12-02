@@ -106,11 +106,11 @@ function inspect() {
   $('partValueTitle').textContent=tr(item.valueLabel);
   $('partValueUnit').textContent=item.unit?tr('Unit: {0}; SI prefixes are accepted.',item.unit):'';
   $('componentCategory').textContent=tr(C.categories.find(group=>group.id===item.category).name);
-  $('componentSupport').textContent=tr(info.status==='dc'?'DC model available':'Drawing only — not simulated');
+  $('componentSupport').textContent=tr(info.status==='dc'?'DC model available':info.status==='protocol'?'Functional bus model — Python API, no bit-level timing':'Drawing only — not simulated');
   $('componentSupport').dataset.support=info.status;
   $('componentStandard').textContent=tr(item.standard.style==='functional-block'?'Functional block; not an individual IEC symbol.':'IEC-style symbol; exact standard reference not verified.');
   const values=C.parametersFor(part);
-  $('componentParameters').innerHTML=item.parameters.map(spec=>`<label><span>${C.esc(tr(spec.label))}${spec.unit?' ('+C.esc(spec.unit)+')':''}</span><input type="number" step="any" min="${spec.min}" max="${spec.max}" data-parameter="${spec.key}" value="${values[spec.key]}" required></label>`).join('');
+  $('componentParameters').innerHTML=item.parameters.map(spec=>`<label><span>${C.esc(tr(spec.label))}${spec.unit?' ('+C.esc(spec.unit)+')':''}</span><input type="number" step="${spec.integer?1:"any"}" min="${spec.min}" max="${spec.max}" data-parameter="${spec.key}" value="${values[spec.key]}" required></label>`).join('');
   $('parameterNote').hidden=!item.parameters.some(spec=>!spec.simulated);
   const raspberry = part.kind === 'pi';
   const editablePins = !part.symbol && C.moduleKind(part.kind);

@@ -1,0 +1,220 @@
+{
+  "version": 2,
+  "title": "Potentiometer with MCP3008",
+  "parts": [
+    {
+      "id": "a77015cd-0ce0-4097-83a6-488a89940637",
+      "kind": "pi",
+      "name": "Raspberry Pi",
+      "value": "40-Pin-Header",
+      "pins": [],
+      "x": 220,
+      "y": 400,
+      "rotation": 0,
+      "piPins": [
+        1,
+        6,
+        19,
+        21,
+        23,
+        24
+      ]
+    },
+    {
+      "id": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+      "kind": "adc",
+      "name": "ADC module (MCP3008)",
+      "value": "10 bit",
+      "pins": [
+        "VDD",
+        "VREF",
+        "AGND",
+        "CLK",
+        "DOUT",
+        "DIN",
+        "/CS",
+        "DGND",
+        "CH0",
+        "CH1",
+        "CH2",
+        "CH3",
+        "CH4",
+        "CH5",
+        "CH6",
+        "CH7"
+      ],
+      "x": 750,
+      "y": 350,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "236a9476-3fa2-4190-a733-9a862050f9c5",
+      "kind": "pot",
+      "name": "Potentiometer",
+      "value": "10 kΩ",
+      "pins": [
+        "1",
+        "2",
+        "W"
+      ],
+      "x": 500,
+      "y": 650,
+      "rotation": 0,
+      "piPins": [],
+      "parameters": {
+        "position": 50
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "cee5c6ce-356c-42db-9b3e-2c0c9e81f7d9",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "1"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "53ae8c69-407e-4953-ba72-65030da743e5",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "1"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "ba0daaba-f2ea-41dd-b94b-2781f54b50f5",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "6"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "2"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "f691897e-6ccd-46bb-8c96-0c6ac387c26d",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "6"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "7"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "a45ad6bd-c6a6-43b7-9a9c-62f84c06f116",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "19"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "5"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "7443bb3f-2bba-48d4-b123-d765112e246b",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "21"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "4"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "28e80e5d-2cee-48cc-8f8c-dab922c469df",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "23"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "3"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "6d2b7d4c-5280-4ce4-8e65-0515e6c8079d",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "24"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "6"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "445edd5b-bc89-47ab-8107-e90839ff83c0",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "1"
+      },
+      "b": {
+        "part": "236a9476-3fa2-4190-a733-9a862050f9c5",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "3f59ce06-c5cb-4f1a-bdf5-dd37be6df2ef",
+      "a": {
+        "part": "a77015cd-0ce0-4097-83a6-488a89940637",
+        "pin": "6"
+      },
+      "b": {
+        "part": "236a9476-3fa2-4190-a733-9a862050f9c5",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "29c9a6c2-bece-4c0c-ae98-b3eed9461cbd",
+      "a": {
+        "part": "236a9476-3fa2-4190-a733-9a862050f9c5",
+        "pin": "2"
+      },
+      "b": {
+        "part": "f692f45a-bdaa-4178-8763-98c32eb357dd",
+        "pin": "8"
+      },
+      "color": "#23323b",
+      "bends": []
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "analysis": "python",
+    "code": "from gpiozero import MCP3008\n\nwith MCP3008(channel=0) as adc:\n    print('ADC CH0:', adc.raw_value, '/ 1023')\n    print('Normalized:', round(adc.value, 3))\n"
+  }
+}

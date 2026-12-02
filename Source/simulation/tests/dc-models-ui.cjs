@@ -5,7 +5,7 @@ module.exports=async function checkDCModels(page,directory){
   fs.mkdirSync(directory,{recursive:true});
   await page.evaluate(()=>{preferences.language='de';applyLanguage();});
   await page.locator('#simulateMode').click();
-  await page.locator('#loadTransistorCircuit').click();
+  await page.locator('#simulationCircuitExample').selectOption('transistor');await page.locator('#loadCircuitExample').click();
   await page.waitForFunction(()=>doc.parts.some(p=>p.kind==='pot')&&!simulationBusy);
   await page.locator('#simulationStart').click();
   await page.waitForFunction(()=>simulationState?.active&&simulationState.measurements.some(m=>m.model==='npn'&&m.current>.001));

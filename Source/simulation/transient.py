@@ -6,6 +6,8 @@ import re
 import subprocess
 import tempfile
 import os
+import functional_models
+import logic_models
 
 MAX_VALUES=500000
 
@@ -41,13 +43,17 @@ class Trace:
         ids=options.get('parts',[p['id'] for p in circuit.parts if p['model'] not in ('pi','ground','junction')][:8])
         if not isinstance(ids,list) or not 1<=len(ids)<=8 or any(not isinstance(i,str) for i in ids) or len(set(ids))!=len(ids) or any(not isinstance(i,str) or not any(p['id']==i and p['model'] not in ('pi','ground','junction') for p in circuit.parts) for i in ids):raise ValueError('Choose 1–8 distinct measured components for the trace')
         switches=options.get('switches',{})
-        if not isinstance(switches,dict) or any(type(v)!=bool or not any(p['id']==k and p['model'] in ('switch','button','closedSwitch','changeover','closedButton','dpst','dpdt') for p in circuit.parts) for k,v in switches.items()):raise ValueError('Invalid initial switch states')
+        if not isinstance(switches,dict) or any(type(v)!=bool or not any(p['id']==k and p['model'] in ('switch','button','closedSwitch','changeover','closedButton','dpst','dpdt',*functional_models.CONTACTS) for p in circuit.parts) for k,v in switches.items()):raise ValueError('Invalid initial switch states')
         circuit.switches.update(switches)
         for p in circuit.parts:
             if p['model'] in ('acSupply','pulseSource','clock'):
                 frequency=p.get('parameters',{}).get('frequency',50 if p['model']=='acSupply' else 1000)
+                if p['model']=='clock':
+                    from engine import number
+                    frequency=logic_models.prepare(p,number)['frequency']
                 if frequency*duration>10000:raise ValueError('At most 10000 source cycles per time-domain run; shorten the duration')
         self.circuit=circuit;self.duration=duration;self.samples=samples
+        circuit.analysis='transient'
         netlist,measurements=circuit.netlist();self.measurements=measurements
         self.warnings=[w for w in circuit.warnings if w['code']!='no-source' or not initial]
         step=duration/(samples-1)
@@ -67,10 +73,18 @@ class Trace:
         required={f'v({n})' for n in range(1,circuit.node_count)}
         required.update(line.split()[0].lower()+'#branch' for line in netlist.splitlines() if line.startswith('V'))
         if any(not required.issubset(frame) for frame in self.frames):raise RuntimeError('Incomplete time-domain circuit measurements')
+        for index,part in enumerate(circuit.parts):
+            if part['model']!='relay':continue
+            params=circuit.prepared[part['id']];on=False
+            for frame in self.frames:
+                magnetic=abs(frame[f'vterminal{index}_0#branch'])*params['coilResistance']
+                if magnetic>=params['pickup']*params['coilVoltage']:on=True
+                elif magnetic<=params['dropout']*params['coilVoltage']:on=False
+                frame[f'relay_state_{index}']=float(on)
         self.times=[f['time'] for f in self.frames]
         if self.times[-1]<duration*(1-1e-9):raise RuntimeError('ngspice did not finish the requested time interval')
         self.axis=[max(self.times[0],duration*k/(samples-1)) for k in range(samples)]
-        self.series=[{'part':i,'name':circuit.label(next(p for p in circuit.parts if p['id']==i)),'voltage':[],'current':[],'power':[]} for i in ids]
+        self.series=[{'part':i,'name':circuit.label(next(p for p in circuit.parts if p['id']==i)),'voltage':[],'current':[],'power':[],'states':{}} for i in ids]
         circuit.cache='transient'
         for k in range(samples):
             snapshot=self.point(k)
@@ -78,6 +92,8 @@ class Trace:
             for series in self.series:
                 if series['part'] not in measured:raise ValueError('Selected component has no electrical measurements')
                 for quantity in ('voltage','current','power'):series[quantity].append(measured[series['part']][quantity])
+                for name,value in measured[series['part']].get('device',{}).items():
+                    if type(value) in (float,int):series['states'].setdefault(name,[]).append(value)
 
     def point(self,index):
         if type(index)!=int or not 0<=index<self.samples:raise ValueError('Transient cursor index is out of range')

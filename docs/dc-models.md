@@ -1,6 +1,6 @@
 # Additional DC models (milestone 3a)
 
-This increment adds fifteen models to the existing fifteen supported templates. It is the first part of milestone 3, not completion of the whole remaining catalog. Models run offline through bundled ngspice in both the editor and MCP. Unsupported devices still block calculation.
+This increment adds fifteen models to the existing fifteen supported templates. These original milestone 3a definitions remain valid alongside the [completed catalog models](simulation-completion.md). Models run offline through bundled ngspice in both the editor and MCP. Unsupported devices still block calculation.
 
 ## Use and measurements
 
@@ -43,4 +43,4 @@ The new models are catalog-specific; custom two-terminal model selection remains
 
 Regression circuits cover loaded/unloaded potentiometers and end stops, temperature/light trends, Zener breakdown, Schottky drop, both bridge polarities, NPN/PNP gain and current conservation, MOSFET threshold/body junctions, JFET depletion behavior, current-source direction, total power balance, invalid parameters, editor/engine schema parity and the actual editor example. Existing simulation/lifecycle tests continue to run. Packaged editor tests exercise parameter editing, LED response, terminal detail display and screenshots; packaged MCP checks create and simulate the same example.
 
-Next parts of milestone 3 need a time-domain engine contract, simulation clock and plots before capacitor/inductor transients, followed by relay/motor state, sequential logic and concrete I²C/SPI/UART devices. Independent relay drawings must not be linked by matching names. Generic analog/logic models and remaining diode/light-output variants require their own explicit electrical contracts and comparison circuits. These devices remain blocked until implemented and tested.
+The remaining catalog models, native time-domain traces, loads, logic and functional bus devices are now implemented. See [milestone 3 model contracts and verification](simulation-completion.md) for their scope and remaining scheduling/accuracy limits.

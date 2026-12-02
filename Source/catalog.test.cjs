@@ -57,7 +57,9 @@ for(const item of C.catalog) {
 }
 assert(supported.includes('lamp'));
 for(const t of legacy.filter(t=>t.supported))assert(supported.includes(t.kind),'Legacy model remains supported: '+t.kind);
-assert.equal(supported.length,45);
+assert.equal(supported.length,87);
+assert.equal(C.catalog.filter(t=>t.simulation.status==='protocol').length,8);
+assert.equal(C.catalog.filter(t=>t.simulation.model==='none').length,1);
 let drawing={version:2,title:'Parameters',parts:[],wires:[]};
 drawing=Edit.apply(drawing,[{op:'add_part',kind:'lamp',id:'lamp',x:0,y:0,changes:{parameters:{ratedPower:2}}}]).project;
 assert.equal(drawing.parts[0].parameters.ratedPower,2);
@@ -66,3 +68,8 @@ assert.equal(drawing.parts[0].parameters.ratedPower,2,'Failed edits are atomic')
 drawing=Edit.apply(drawing,[{op:'update_part',id:'lamp',changes:{parameters:null}}]).project;
 assert.equal(drawing.parts[0].parameters,undefined);
 console.log('PASS: 96 classified templates, legacy terminal compatibility, new bounds/rotations, parameter persistence/validation, explicit model coverage and atomic edits');
+
+for(const fn of ['rcExample','motorExample','counterExample','busExample','adcExample']){const d=C[fn]();assert.deepEqual(C.importDoc(d),d);assert(S.analyze(d).ready,fn+' has complete models');}
+const badSettings=C.rcExample();for(const traceOptions of [{duration:-1},{samples:true},{initial:1},{parts:['x','x']},{switches:{x:1}}])assert.throws(()=>C.importDoc({...badSettings,simulation:{version:1,code:'',traceOptions}}));
+assert.throws(()=>C.importDoc({...badSettings,simulation:{version:1,code:'',analysis:'unknown'}}));
+assert.throws(()=>C.validateParameters({...C.make('dff',0,0),parameters:{initialState:.5}}));

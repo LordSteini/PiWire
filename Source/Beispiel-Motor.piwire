@@ -1,0 +1,111 @@
+{
+  "version": 2,
+  "title": "Motor startup",
+  "parts": [
+    {
+      "id": "cb486148-b5e7-4356-a202-f1445667949e",
+      "kind": "battery",
+      "name": "Battery",
+      "value": "6 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 300,
+      "y": 260,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "b52c08d4-cc58-43cf-84c6-c11fed2c0928",
+      "kind": "motor",
+      "name": "DC-Motor",
+      "value": "",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 650,
+      "y": 450,
+      "rotation": 0,
+      "piPins": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "b7806e1b-71a0-44f2-bc8e-c746c0547645",
+      "a": {
+        "part": "cb486148-b5e7-4356-a202-f1445667949e",
+        "pin": "0"
+      },
+      "b": {
+        "part": "b52c08d4-cc58-43cf-84c6-c11fed2c0928",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "manual": true,
+      "bends": [
+        {
+          "x": 200,
+          "y": 260
+        },
+        {
+          "x": 200,
+          "y": 140
+        },
+        {
+          "x": 550,
+          "y": 140
+        },
+        {
+          "x": 550,
+          "y": 450
+        }
+      ]
+    },
+    {
+      "id": "5fb35d46-749c-4764-9c6f-413c2f06a4c5",
+      "a": {
+        "part": "b52c08d4-cc58-43cf-84c6-c11fed2c0928",
+        "pin": "1"
+      },
+      "b": {
+        "part": "cb486148-b5e7-4356-a202-f1445667949e",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "manual": true,
+      "bends": [
+        {
+          "x": 800,
+          "y": 450
+        },
+        {
+          "x": 800,
+          "y": 640
+        },
+        {
+          "x": 400,
+          "y": 640
+        },
+        {
+          "x": 400,
+          "y": 260
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": "",
+    "analysis": "transient",
+    "traceOptions": {
+      "duration": 1,
+      "samples": 501,
+      "initial": true,
+      "parts": [
+        "b52c08d4-cc58-43cf-84c6-c11fed2c0928"
+      ]
+    }
+  }
+}

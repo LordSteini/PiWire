@@ -191,6 +191,20 @@ def check(base):
             image({**rc_target,'simulation':True});mcp.call('simulation_stop',rc_target)
             mcp.call('simulation_trace_point',{**rc_target,'index':20},error='Start the simulation')
             print('PASS: packaged native time-domain trace, cursor, measured render and stop cleanup')
+            bus_target={'target':{'path':'Bus.piwire'}}
+            mcp.call('project_create',{'path':'Bus.piwire','template':'bus'})
+            bus=mcp.call('project_read',bus_target)
+            mcp.call('simulation_start',{**bus_target,'revision':bus['revision'],'mode':'dc'})
+            before_bus=image({**bus_target,'simulation':True})
+            response=mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x48,'write':[0],'read':2}})
+            assert response['result']==[25,0],response
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x3C,'write':[0,0xAF]}})
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x3C,'write':[0x40,255]}})
+            display=next(m['device']['display'] for m in mcp.call('simulation_poll',bus_target)['measurements'] if m['model']=='oled')
+            assert any(display) and image({**bus_target,'simulation':True})!=before_bus
+            mcp.call('simulation_stop',bus_target)
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x48,'read':2}},error='Start a live simulation')
+            print('PASS: packaged functional I2C transactions, temperature registers, OLED rendering and stop cleanup')
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
 
             def wait(predicate):

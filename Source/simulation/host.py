@@ -10,6 +10,7 @@ import threading
 from engine import Circuit, executable
 from transient import Trace
 import extended_models
+import functional_models
 
 sys.path.insert(0,str(Path(__file__).parent/'vendor'))
 
@@ -87,7 +88,7 @@ class Host:
             logs=''.join(self.logs);self.logs=[]
             return {**result,'state':self.state,'active':self.active,'console':logs,'errorLine':self.error_line,'failure':self.failure}
     def action(self,action,data):
-        if action=='status':return {'ngspice':bool(executable()),'gpiozero':importlib.util.find_spec('gpiozero') is not None,'python':sys.version.split()[0]}
+        if action=='status':return {'ngspice':bool(executable()),'gpiozero':importlib.util.find_spec('gpiozero') is not None,'python':sys.version.split()[0],'modes':['dc','python','transient'],'buses':['i2c','spi','uart']}
         if action=='start':return self.start(data)
         if action=='transient':
             self.stop()
@@ -99,6 +100,10 @@ class Host:
                     return {**trace.result(),'state':'completed','active':False,'console':'','errorLine':None}
                 except Exception:
                     self.stop();raise
+        if action=='bus':
+            with self.lock:
+                if not self.circuit or not self.active:raise ValueError('Start a live DC/Python circuit before bus transfers')
+                return self.circuit.bus.transfer(data)
         if action=='trace_point':
             with self.lock:
                 if not self.trace:raise ValueError('Calculate a time-domain run first')
@@ -115,7 +120,7 @@ class Host:
                 if not self.circuit or not self.active:raise ValueError('Start the simulation first')
                 if type(data.get('closed')) is not bool:raise ValueError('Switch state must be a boolean')
                 part=next((p for p in self.circuit.parts if p['id']==data.get('part')),None)
-                if not part or part['model'] not in ('switch','button','closedSwitch','changeover',*extended_models.CONTACTS):raise ValueError('Not a simulated switch')
+                if not part or part['model'] not in ('switch','button','closedSwitch','changeover',*extended_models.CONTACTS,*functional_models.CONTACTS):raise ValueError('Not a simulated switch')
                 self.circuit.switches[part['id']]=data['closed']
             return self.poll()
         raise ValueError('Unknown simulation action')

@@ -4,31 +4,35 @@ window.clearTraceView=()=>{traceData=null;traceCursorRequest++;$('traceView').hi
 const traceLayout=simulationLayout;
 simulationLayout=function(){
   traceLayout();const enabled=$('simulationExecution').value==='transient';
-  $('transientControls').hidden=!enabled;
+  $('transientControls').hidden=!enabled;$('dcModelNote').hidden=enabled;
+  $('protocolScopeNote').hidden=!doc.parts.some(p=>C.simulationInfo(p).status==='protocol');
+  $('logicScopeNote').hidden=!doc.parts.some(p=>C.template(p.kind)?.category==='logic');
   if(enabled)$('simulationGPIODetails').hidden=true;
   const parts=doc.parts.filter(p=>!['none','pi','ground','junction','connector'].includes(C.simulationInfo(p).model));
   const key=parts.map(p=>p.id).join(',');
   if($('tracePart').dataset.parts!==key){
     $('tracePart').innerHTML=parts.map(p=>`<option value="${C.esc(p.id)}">${C.esc(p.name)}</option>`).join('');
     $('tracePart').dataset.parts=key;
-    const preferred=parts.find(p=>['capacitor','elco','variableCapacitor','inductor','motor'].includes(p.kind));
+    const options=doc.simulation?.traceOptions??{};$('traceDuration').value=options.duration??.05;$('traceSamples').value=options.samples??501;$('traceInitial').checked=options.initial??true;traceSwitches={...options.switches};
+    const preferred=parts.find(p=>['capacitor','elco','variableCapacitor','inductor','motor','counter'].includes(p.kind));
     if(preferred)$('tracePart').value=preferred.id;
+    if(options.parts?.[0]&&parts.some(p=>p.id===options.parts[0]))$('tracePart').value=options.parts[0];
   }
 };
 const traceControls=simulationControls;
-simulationControls=function(){traceControls();for(const id of ['traceDuration','traceSamples','traceInitial','tracePart','traceQuantity','traceCursor','loadRCCircuit'])$(id).disabled=simulationBusy;};
+simulationControls=function(){traceControls();for(const id of ['traceDuration','traceSamples','traceInitial','tracePart','traceQuantity','traceCursor'])$(id).disabled=simulationBusy;};
 const traceStop=simulationStop;
 simulationStop=async function(...args){window.clearTraceView();return traceStop(...args);};
 const traceExit=window.exitSimulationForProject;
-window.exitSimulationForProject=()=>{window.clearTraceView();traceSwitches={};traceExit();};
+window.exitSimulationForProject=()=>{window.clearTraceView();traceSwitches={};$('tracePart').dataset.parts='';traceExit();};
 const traceExecutionChange=$('simulationExecution').onchange;
 $('simulationExecution').onchange=async()=>{
-  traceExecutionChange();await simulationStop();simulationLayout();render(false);
+  traceExecutionChange();try{await simulationStop();simulationLayout();render(false);}catch(error){simulationFailed(error);}
 };
 window.setTransientContact=(id,closed)=>{
   if($('simulationExecution').value!=='transient')return false;
   if(simulationBusy)throw Error('The simulation is busy');
-  traceSwitches[id]=closed;window.clearTraceView();
+  traceSwitches[id]=closed;rememberTraceSettings();window.clearTraceView();
   simulationResult({state:'idle',active:false,measurements:[],gpio:[],warnings:[],switches:{...traceSwitches}});
   return true;
 };
@@ -53,8 +57,14 @@ async function startTransient(options,owner=null){
 function plotTransient(){
   const series=traceData?.series.find(s=>s.part===$('tracePart').value);
   $('traceView').hidden=!series;if(!series)return;
-  const quantity=$('traceQuantity').value,unit={voltage:'V',current:'A',power:'W'}[quantity];
-  const values=series[quantity],times=traceData.time;
+  const units={voltage:'V',current:'A',power:'W',speed:'rad/s',rpm:'rpm',angle:'°',torque:'Nm',count:'counts',temperature:'°C',lux:'lx',code:'code'};
+  const labels={voltage:'Voltage',current:'Current',power:'Power',speed:'Angular speed',rpm:'Rotational speed',angle:'Position',torque:'Torque',count:'Counter value',temperature:'Temperature',lux:'Illuminance',code:'Code'};
+  const keys=['voltage','current','power',...Object.keys(series.states||{}).filter(k=>units[k])];
+  const selected=$('traceQuantity').value;
+  $('traceQuantity').innerHTML=keys.map(k=>`<option value="${k}">${C.esc(tr(labels[k]))}</option>`).join('');
+  $('traceQuantity').value=keys.includes(selected)?selected:'voltage';
+  const quantity=$('traceQuantity').value,unit=units[quantity];
+  const values=series[quantity]||series.states[quantity],times=traceData.time;
   let low=Math.min(...values),high=Math.max(...values);if(high-low<Math.max(1e-12,Math.abs(high)*1e-9)){low-=Math.max(1,Math.abs(high)*.1);high+=Math.max(1,Math.abs(high)*.1);}
   const x=t=>58+(t-times[0])/(times.at(-1)-times[0])*540,y=v=>174-(v-low)/(high-low)*150;
   const path=values.map((v,i)=>(i?'L':'M')+x(times[i]).toFixed(2)+' '+y(v).toFixed(2)).join('');
@@ -68,8 +78,12 @@ $('traceCursor').oninput=async()=>{
   try{const result=await simulationCall('trace_point',{index});if(epoch===simulationEpoch&&request===traceCursorRequest)simulationResult(result);}
   catch(error){if(epoch===simulationEpoch&&request===traceCursorRequest)simulationFailed(error);}
 };
-$('loadRCCircuit').onclick=()=>projectAction(async()=>{
-  if(!await mayDiscard())return;
-  await simulationStop();await native('reset');showProject(C.rcExample());await simulationSetMode(true);
-  $('simulationExecution').value='transient';simulationLayout();render(false);
-});
+
+function rememberTraceSettings(){
+  if(!doc.simulation||!$('traceDuration').checkValidity()||!$('traceSamples').checkValidity())return;
+  const options={duration:$('traceDuration').valueAsNumber,samples:$('traceSamples').valueAsNumber,initial:$('traceInitial').checked,parts:[$('tracePart').value],switches:{...traceSwitches}};
+  if(!Number.isFinite(options.duration)||!Number.isInteger(options.samples)||!options.parts[0])return;
+  doc.simulation={...doc.simulation,traceOptions:options};changed();
+}
+for(const id of ['traceDuration','traceSamples','traceInitial'])$(id).onchange=()=>{rememberTraceSettings();simulationStop().catch(simulationFailed);};
+const tracePartChange=$('tracePart').onchange;$('tracePart').onchange=()=>{rememberTraceSettings();tracePartChange();};

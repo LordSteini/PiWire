@@ -299,7 +299,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             reply(id, true)
         case "simulation":
             guard let command = data["action"] as? String,
-                  ["status", "start", "stop", "poll", "switch", "reset", "transient", "trace_point"].contains(command) else {
+                  ["status", "start", "stop", "poll", "switch", "reset", "transient", "trace_point", "bus"].contains(command) else {
                 reply(id, error: "Invalid simulation action")
                 return
             }

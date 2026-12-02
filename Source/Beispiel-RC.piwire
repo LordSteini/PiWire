@@ -3,7 +3,7 @@
   "title": "RC charging",
   "parts": [
     {
-      "id": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+      "id": "bb5e6163-e853-4ad6-a57a-78dd17c5cfc7",
       "kind": "battery",
       "name": "Battery",
       "value": "5 V",
@@ -17,7 +17,7 @@
       "piPins": []
     },
     {
-      "id": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+      "id": "7452f955-44da-441b-852a-e5b1d032359c",
       "kind": "resistor",
       "name": "Widerstand",
       "value": "1 kΩ",
@@ -31,7 +31,7 @@
       "piPins": []
     },
     {
-      "id": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+      "id": "acb11e80-983d-4ac8-bb61-ebb0112720fa",
       "kind": "capacitor",
       "name": "Kondensator",
       "value": "10 µF",
@@ -51,13 +51,13 @@
   ],
   "wires": [
     {
-      "id": "445b84dd-50bc-4e97-8a11-bc61100967fa",
+      "id": "b103c340-0fc1-4526-961b-597f36709cef",
       "a": {
-        "part": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+        "part": "bb5e6163-e853-4ad6-a57a-78dd17c5cfc7",
         "pin": "0"
       },
       "b": {
-        "part": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+        "part": "7452f955-44da-441b-852a-e5b1d032359c",
         "pin": "0"
       },
       "color": "#23323b",
@@ -82,13 +82,13 @@
       ]
     },
     {
-      "id": "c04dd41e-6223-4748-b8bf-747765bbc3dc",
+      "id": "68bb3bf5-fad6-4c36-bcfb-ea273f7f63ac",
       "a": {
-        "part": "57913959-0d9b-41b6-b035-599b9d40e1c4",
+        "part": "7452f955-44da-441b-852a-e5b1d032359c",
         "pin": "1"
       },
       "b": {
-        "part": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+        "part": "acb11e80-983d-4ac8-bb61-ebb0112720fa",
         "pin": "0"
       },
       "color": "#23323b",
@@ -113,13 +113,13 @@
       ]
     },
     {
-      "id": "bdb7ba62-d3df-4f16-b50a-0d0956eeb905",
+      "id": "ba27fac3-245b-4130-98d0-efcca3f8b598",
       "a": {
-        "part": "43b33f73-94a1-44c4-8b91-a9b74288fb3e",
+        "part": "acb11e80-983d-4ac8-bb61-ebb0112720fa",
         "pin": "1"
       },
       "b": {
-        "part": "520dae69-b6e5-499d-8e1e-3a38907304f7",
+        "part": "bb5e6163-e853-4ad6-a57a-78dd17c5cfc7",
         "pin": "1"
       },
       "color": "#23323b",
@@ -146,6 +146,15 @@
   ],
   "simulation": {
     "version": 1,
-    "code": ""
+    "code": "",
+    "analysis": "transient",
+    "traceOptions": {
+      "duration": 0.05,
+      "samples": 501,
+      "initial": true,
+      "parts": [
+        "acb11e80-983d-4ac8-bb61-ebb0112720fa"
+      ]
+    }
   }
 }

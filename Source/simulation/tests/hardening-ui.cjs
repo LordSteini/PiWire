@@ -10,7 +10,7 @@ module.exports=async function checkSimulation(page,directory) {
   await page.locator('#newProjectDialog button[value="circuit"]').click();
   await page.waitForFunction(()=>doc.parts.length===0);
   await page.locator('#simulateMode').click();
-  await page.locator('#loadLampCircuit').click();
+  await page.locator('#simulationCircuitExample').selectOption('lamp');await page.locator('#loadCircuitExample').click();
   await page.waitForFunction(()=>doc.parts.some(p=>p.kind==='lamp')&&simulationMode&&!simulationBusy);
   assert.equal(await page.locator('#simulationExecution').inputValue(),'dc');
   assert.equal(await page.locator('#simulationPythonControls').isVisible(),false);

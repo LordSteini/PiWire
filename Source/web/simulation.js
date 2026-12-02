@@ -29,7 +29,7 @@ while True:
 `;
 function simulationCall(action,payload={}) { return native('simulation',{action,payload}); }
 function simulationControls(){
-  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadLampCircuit','loadTransistorCircuit'])$(id).disabled=simulationBusy;
+  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadCircuitExample','simulationCircuitExample'])$(id).disabled=simulationBusy;
   $('simulationStart').disabled=simulationBusy||!simulationRuntimeReady||simulationAnalysis?.ready===false;
   $('simulationStop').disabled=simulationBusy||(!simulationState?.active&&simulationState?.time===undefined);
   $('simulationExecution').disabled=simulationBusy||!!simulationState?.active;
@@ -47,6 +47,11 @@ function simulationIssueText(issue) {
     unconnected:()=>tr('{0}: unconnected terminals {1}.',name,(issue.pins||[]).join(', ')),
     'automatic-reference':()=>issue.part?tr('Voltage reference: negative terminal of {0}.',name):tr('An isolated circuit uses its own voltage reference.'),
     'no-source':()=>tr('No voltage source is present. Readings will be zero.'),
+    'voltage-overload':()=>tr('{0}: rated voltage exceeded.',name),
+    'reverse-polarity':()=>tr('{0}: reversed electrolytic capacitor.',name),
+    'fuse-overload':()=>tr('{0}: fuse rated current exceeded; use time domain for thermal tripping.',name),
+    'fuse-blown':()=>tr('{0}: fuse has tripped.',name),
+    'logic-conflict':()=>tr('{0}: S and R are both high; reset dominates.',name),
     'lamp-overload':()=>tr('{0}: lamp rated power exceeded.',name),
     'gpio-overload':()=>tr('GPIO {0}: Stromgrenze überschritten.',issue.gpio),
     overload:()=>tr('Überlastung: {0}',name)};
@@ -57,14 +62,14 @@ function simulationFailed(error,log=true) {
   const message=(error.message||String(error)).replace(/^Error invoking remote method '[^']+': Error: /,'');
   simulationResult({state:'error',active:false,gpio:[],measurements:[],warnings:[],switches:{},failure:{kind:'circuit',message},console:log?message+'\n':''});
 }
-$('simulationExecution').onchange=()=>{simulationExecutionTouched=true;simulationLayout();};
+$('simulationExecution').onchange=()=>{simulationExecutionTouched=true;doc.simulation={...doc.simulation,version:1,code:$('simulationCode').value,analysis:$('simulationExecution').value};simulationLayout();changed();};
 function loadCircuitExample(example){return projectAction(async()=>{
   if(!await mayDiscard())return;
   await simulationStop();await native('reset');
   showProject(example());await simulationSetMode(true);
 });}
-$('loadLampCircuit').onclick=()=>loadCircuitExample(C.lampExample);
-$('loadTransistorCircuit').onclick=()=>loadCircuitExample(C.transistorExample);
+const circuitExamples={lamp:C.lampExample,transistor:C.transistorExample,rc:C.rcExample,motor:C.motorExample,logic:C.counterExample,bus:C.busExample,adc:C.adcExample};
+$('loadCircuitExample').onclick=()=>loadCircuitExample(circuitExamples[$('simulationCircuitExample').value]);
 
 function simulationLog(text) {
   if(!text)return;
@@ -76,7 +81,7 @@ function simulationPaint() {
   if(!simulationMode)return;
   const state=simulationState??{};
   const measurements=new Map((state.measurements||[]).map(m=>[m.id,m]));
-  const warnings=new Set((state.warnings||[]).filter(w=>['overload','lamp-overload','gpio-overload'].includes(w.code)).map(w=>w.part));
+  const warnings=new Set((state.warnings||[]).filter(w=>['overload','lamp-overload','gpio-overload','voltage-overload','reverse-polarity','fuse-overload','fuse-blown','logic-conflict'].includes(w.code)).map(w=>w.part));
   const compiled=simulationTopology;
   if(!compiled)return;
   for(const part of doc.parts) {
@@ -99,7 +104,7 @@ function simulationPaint() {
       const triangle=group.querySelector('path[fill="currentColor"]');
       if(triangle)triangle.setAttribute('fill-opacity',String(.05+brightness*.9));
     }
-    if(['switch','button','closedSwitch','changeover','closedButton','dpst','dpdt'].includes(model)) {
+    if(['switch','button','closedSwitch','changeover','closedButton','dpst','dpdt','relayContact','relayNC','relayChangeover'].includes(model)) {
       group.classList.add('simulation-switch');
       const contactReady=!!(state.active&&state.nodes)||$('simulationExecution').value==='transient'&&!simulationBusy;
       group.setAttribute('role','button');group.setAttribute('tabindex',contactReady?'0':'-1');group.setAttribute('aria-disabled',String(!contactReady));
@@ -107,6 +112,9 @@ function simulationPaint() {
       const actuated=!!state.switches?.[part.id];
       if(actuated)group.classList.add('simulation-closed');
       const symbol=group.querySelector('.part-symbol');if(symbol)symbol.innerHTML=C.contactBody(part.kind,actuated);
+    }
+    if(measurement?.device){
+      const info=document.createElementNS('http://www.w3.org/2000/svg','g');info.setAttribute('class','simulation-device-state');info.innerHTML=C.deviceMarkup(part,measurement);group.append(info);
     }
     if(measurement&&part.kind!=='junction') {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
@@ -195,7 +203,7 @@ async function simulationSetMode(enabled) {
       simulationRuntimeReady=false;
       $('simulationCode').value=doc.simulation?.code??'';
       simulationRunningCode=null;simulationExecutionTouched=false;
-      $('simulationExecution').value=$('simulationCode').value.trim()?'python':'dc';
+      $('simulationExecution').value=doc.simulation?.analysis??($('simulationCode').value.trim()?'python':'dc');
       simulationEditorStatus();
       try{simulationAnalysis=PiWireSimulation.analyze(doc);simulationTopology=simulationAnalysis.circuit;simulationLayout();}catch(error){simulationTopology=null;simulationAnalysis={ready:false,issues:[{code:'invalid-topology',message:error.message,severity:'error'}],total:doc.parts.length,supported:doc.parts.filter(p=>C.simulationInfo(p).model!=='none').length,hasPi:doc.parts.some(p=>p.kind==='pi')};simulationFailed(error);throw error;}
       simulationState={measurements:[],switches:{},warnings:[],state:'idle',active:false};
@@ -245,7 +253,7 @@ async function resetSimulation() {
   return {state:result.state,gpio:[],measurements:[],warnings:[],switches:{},console:'',errorLine:null};
 }
 $('simulationReset').onclick=()=>resetSimulation().catch(e=>simulationLog(e.message+'\n'));
-$('simulationCode').oninput=()=>{if(!simulationExecutionTouched&&$('simulationCode').value.trim()){$('simulationExecution').value='python';simulationLayout();}doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
+$('simulationCode').oninput=()=>{if(!simulationExecutionTouched&&$('simulationCode').value.trim()){$('simulationExecution').value='python';simulationLayout();}doc.simulation={...doc.simulation,version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
 function insertSimulationText(text){
   const editor=$('simulationCode');editor.focus();
   if(!document.execCommand('insertText',false,text)){
@@ -292,7 +300,7 @@ $('canvas').addEventListener('pointerdown',event=>{
   const part=doc.parts.find(p=>p.id===event.target.closest('[data-part]')?.dataset.part);
   const model=part?.simulationModel??part?.kind;
   if(['button','closedButton'].includes(model)){heldSimulationButton=part.id;switchFromEditor(part.id,true);}
-  else if(['switch','closedSwitch','changeover','dpst','dpdt'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
+  else if(['switch','closedSwitch','changeover','dpst','dpdt','relayContact','relayNC','relayChangeover'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
 },true);
 function releaseSimulationButton(){if(heldSimulationButton){const part=heldSimulationButton;heldSimulationButton=null;switchFromEditor(part,false);}}
 window.addEventListener('pointerup',releaseSimulationButton,true);
@@ -302,7 +310,7 @@ $('canvas').addEventListener('keydown',event=>{
   if(!simulationMode||![' ','Enter'].includes(event.key))return;
   const id=event.target.closest('[data-part]')?.dataset.part;
   const part=doc.parts.find(p=>p.id===id),model=part?.simulationModel??part?.kind;
-  if(!id||!['button','switch','closedSwitch','changeover','closedButton','dpst','dpdt'].includes(model))return;
+  if(!id||!['button','switch','closedSwitch','changeover','closedButton','dpst','dpdt','relayContact','relayNC','relayChangeover'].includes(model))return;
   event.preventDefault();event.stopImmediatePropagation();
   if(event.repeat)return;
   if(['button','closedButton'].includes(model)){heldSimulationButton=id;switchFromEditor(id,true);}
