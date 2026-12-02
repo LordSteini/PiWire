@@ -54,7 +54,7 @@ function simulationIssueText(issue) {
 }
 function simulationFailed(error,log=true) {
   clearTimeout(simulationTimer);simulationTimer=null;
-  const message=error.message||String(error);
+  const message=(error.message||String(error)).replace(/^Error invoking remote method '[^']+': Error: /,'');
   simulationResult({state:'error',active:false,gpio:[],measurements:[],warnings:[],switches:{},failure:{kind:'circuit',message},console:log?message+'\n':''});
 }
 $('simulationExecution').onchange=()=>{simulationExecutionTouched=true;simulationLayout();};
@@ -182,7 +182,7 @@ function simulationSchedule(epoch) {
       const result=await simulationCall('poll');
       if(epoch!==simulationEpoch)return;
       simulationResult(result);if(result.active)simulationSchedule(epoch);
-    } catch(error){simulationFailed(error);}
+    } catch(error){if(epoch===simulationEpoch)simulationFailed(error);}
   },100);
 }
 async function simulationSetMode(enabled) {

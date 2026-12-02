@@ -61,6 +61,7 @@ module.exports=async function checkSimulation(page,directory) {
   await page.waitForFunction(()=>simulationState?.state==='error'&&!simulationBusy);
   assert.equal(await page.locator('#simulationError').isVisible(),true);
   assert((await page.locator('#simulationError').textContent()).includes('bad voltage'));
+  assert(!(await page.locator('#simulationError').textContent()).includes('Error invoking remote method'));
   assert.deepEqual(await page.evaluate(()=>simulationState.measurements),[]);
   assert.equal(await page.evaluate(()=>!!simulationState.nodes),false);
   await page.screenshot({path:path.join(directory,'05-invalid-value-no-readings.png')});
@@ -71,6 +72,19 @@ module.exports=async function checkSimulation(page,directory) {
   await page.evaluate(()=>showProject(C.lampExample()));await page.locator('#simulateMode').click();
   await page.locator('#simulationStart').click();
   await page.waitForFunction(()=>simulationState?.active);
-  await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
+  // A rejected poll from the stopped session must not overwrite the idle state.
+  await page.evaluate(()=>{
+    clearTimeout(simulationTimer);
+    const original=simulationCall;
+    simulationCall=(action,payload)=>action==='poll'?new Promise((_,reject)=>{window.rejectOldPoll=()=>reject(Error('late poll failure'));window.oldPollStarted=true;}):original(action,payload);
+    window.restoreSimulationCall=()=>{simulationCall=original;};
+    simulationSchedule(simulationEpoch);
+  });
+  await page.waitForFunction(()=>window.oldPollStarted);
+  await page.locator('#simulationStop').click();
+  await page.evaluate(async()=>{window.restoreSimulationCall();window.rejectOldPoll();await new Promise(resolve=>setTimeout(resolve,30));});
+  assert.equal(await page.evaluate(()=>simulationState.state),'idle');
+  assert.equal(await page.locator('#simulationError').isVisible(),false);
+  await page.locator('#drawingMode').click();
   console.log('PASS: new empty drawing, Pi-free lamp, real switch mouse/keyboard, stop/reset, overload, blocked models, failed calculations and restart');
 };

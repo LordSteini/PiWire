@@ -82,7 +82,7 @@ Wechsle zu **Simulation**, um Pythoncode gegen deine Schaltung auszuführen. Du 
 
 ## Bauteilkatalog
 
-Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert und beeinflussen die Simulation noch nicht. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.
+Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert. Die Nennleistung der Lampe beeinflusst ihr Gleichstrommodell; andere Zusatzwerte sind weiterhin rein informativ. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.
 
 ## Simulation ohne Raspberry Pi
 
