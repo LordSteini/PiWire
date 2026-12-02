@@ -28,7 +28,9 @@ module.exports=async function checkCompletion(page,directory){
   await page.locator('#simulationStop').click();await example('adc');await page.locator('#simulationStart').click();
   await page.waitForFunction(()=>$('simulationConsole').textContent.includes('ADC CH0:')&&simulationState?.state==='completed');
   const code=await page.evaluate(()=>simulationState.measurements.find(m=>m.model==='adc').device.code);
-  assert(code>=511&&code<=512);await page.screenshot({path:path.join(directory,'14-spi-adc.png')});
+  assert(code>=511&&code<=512);
+  assert(await page.evaluate(()=>{const p=doc.parts.find(p=>p.kind==='adc'),box=C.rect(p),reading=$('scene').querySelector(`[data-part="${p.id}"] .simulation-reading`);return Number(reading.getAttribute('y'))>box.y+box.h-p.y;}),'ADC measurements are below the tall symbol');
+  await page.screenshot({path:path.join(directory,'14-spi-adc.png')});
   await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
   await page.evaluate(()=>{selected=doc.parts.find(p=>p.kind==='adc').id;inspect();});
   assert((await page.locator('#componentSupport').textContent()).includes('Python'));

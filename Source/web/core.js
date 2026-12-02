@@ -419,7 +419,7 @@ function deviceMarkup(part,measurement){
   else if(typeof state.active==='boolean')label=state.active?translate('Active'):translate('Off');
   else if(Array.isArray(state.outputs))label=part.kind==='counter'?'N = '+state.outputs.reduce((n,b,k)=>n+(b?2**k:0),0):state.outputs.map(Number).join(' · ');
   else if(typeof state.powered==='boolean')label=state.powered?translate('Powered'):translate('Unpowered');
-  if(label)out+=txt(label,0,88,'middle',11);
+  if(label){const box=rect(part);out+=txt(label,0,Math.max(88,box.y+box.h-part.y+40),'middle',11);}
   if(Array.isArray(state.display)&&state.display.length===1024&&state.powered){
     let pixels='';const scale=50/128;
     state.display.forEach((value,i)=>{for(let bit=0;bit<8;bit++)if(value&(1<<bit)){const x=-25+(i%128)*scale,y=-12.5+(Math.floor(i/128)*8+bit)*scale;pixels+=`M${x} ${y}h${scale}v${scale}h${-scale}Z`;}});

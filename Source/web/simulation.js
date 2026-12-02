@@ -118,7 +118,7 @@ function simulationPaint() {
     }
     if(measurement&&part.kind!=='junction') {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
-      text.setAttribute('x','0');text.setAttribute('y','68');text.setAttribute('text-anchor','middle');
+      const box=C.rect(part);text.setAttribute('x','0');text.setAttribute('y',String(Math.max(68,box.y+box.h-part.y+20)));text.setAttribute('text-anchor','middle');
       text.setAttribute('class','simulation-reading');
       text.textContent=`${measurement.voltage.toFixed(2)} V · ${(measurement.current*1000).toFixed(2)} mA`;
       if(measurement.terminals?.length>2)text.textContent+=` (${measurement.voltageTerminals.join('–')} / I${measurement.currentTerminal})`;
