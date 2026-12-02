@@ -111,7 +111,7 @@ function inspect() {
   $('componentStandard').textContent=tr(item.standard.style==='functional-block'?'Functional block; not an individual IEC symbol.':'IEC-style symbol; exact standard reference not verified.');
   const values=C.parametersFor(part);
   $('componentParameters').innerHTML=item.parameters.map(spec=>`<label><span>${C.esc(tr(spec.label))}${spec.unit?' ('+C.esc(spec.unit)+')':''}</span><input type="number" step="any" min="${spec.min}" max="${spec.max}" data-parameter="${spec.key}" value="${values[spec.key]}" required></label>`).join('');
-  $('parameterNote').hidden=!item.parameters.length;
+  $('parameterNote').hidden=!item.parameters.some(spec=>!spec.simulated);
   const raspberry = part.kind === 'pi';
   const editablePins = !part.symbol && C.moduleKind(part.kind);
   $('partName').value = part.name;
@@ -478,8 +478,13 @@ function showProject(project) {
 
 $('new').onclick = () => projectAction(async () => {
   if (!await mayDiscard()) return;
+  const dialog=$('newProjectDialog');
+  const choice=await new Promise(resolve=>{
+    dialog.returnValue='cancel';dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});dialog.showModal();
+  });
+  if(!['pi','circuit'].includes(choice))return;
   await native('reset');
-  showProject(C.blankProject());
+  showProject(C.blankProject(choice==='pi'));
 });
 $('open').onclick = () => projectAction(async () => {
   const source = await native('open');

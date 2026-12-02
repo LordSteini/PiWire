@@ -20,7 +20,7 @@ async function runCatalogChecks() {
   $('palette').querySelector('[data-kind="lamp"]').click();
   const lamp=doc.parts[0];
   assert(lamp.kind==='lamp','palette click inserts component');
-  assert($('componentSupport').textContent.includes('nicht simuliert'),'unsupported model is explicit');
+  assert($('componentSupport').textContent.includes('Gleichstrommodell'),'lamp model is explicit');
   assert($('partValueTitle').textContent==='Nennspannung','property meaning is translated');
   const power=$('componentParameters').querySelector('[data-parameter="ratedPower"]');
   assert(power&&power.value==='1','rated power has a default');
@@ -35,7 +35,7 @@ async function runCatalogChecks() {
   selected=doc.parts[0].id;inspect();duplicate();
   assert(doc.parts.length===2&&doc.parts[1].parameters.ratedPower===2.5,'duplicate preserves parameters');
   preferences.language='en';applyLanguage();
-  assert($('componentSupport').textContent==='Drawing only — not simulated','English status');
+  assert($('componentSupport').textContent==='DC model available','English status');
   assert($('partValueTitle').textContent==='Rated voltage','English properties');
   assert($('partCategory').options[0].textContent==='All categories','English category filter');
   $('search').value='temperatur';palette();

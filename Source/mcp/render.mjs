@@ -15,7 +15,7 @@ export function schematic(project, box, snapshot, printing = false) {
         (warning.code === 'gpio-overload' && readings.get(project.parts.find(part => part.kind === 'pi')?.id));
       if (!reading) continue;
       if (warning.code === 'unsupported') reading.unsupported = true;
-      else reading.warning = true;
+      else if(['overload','lamp-overload','gpio-overload'].includes(warning.code))reading.warning = true;
     }
     for (const [part, closed] of Object.entries(snapshot.switches ?? {})) {
       if (closed && readings.has(part)) readings.get(part).closed = true;
@@ -24,6 +24,7 @@ export function schematic(project, box, snapshot, printing = false) {
       const reading = readings.get(item.id);
       if (!reading) continue;
       reading.measurement = item;
+      if(item.model==='lamp')reading.lamp=item.brightness??0;
       if (item.model === 'led' || project.parts.find(part => part.id === item.id)?.kind === 'led') reading.led = item.current;
     }
   }

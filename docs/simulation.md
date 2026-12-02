@@ -1,78 +1,79 @@
 # GPIO and DC simulation
 
-[User guide](user-guide.md) · [Deutsch](handbuch.md)
+[User guide](user-guide.md) · [Deutsch](handbuch.md) · [Component catalog](component-catalog.md)
 
-PiWire's **Simulation** mode runs Python against the circuit you drew. Python, ngspice 47, GPIO Zero 2.0.1 and colorzero 2.0 are bundled for offline use. No Raspberry Pi, Python installation, ngspice installation or cloud account is needed.
+PiWire calculates DC operating points with bundled ngspice 47. Python, GPIO Zero 2.0.1 and colorzero 2.0 are included for optional GPIO programs. The desktop and MCP use the same circuit engine offline.
 
-## Run your first circuit
+## Circuit without a Raspberry Pi
 
-1. Open the bundled **Traffic light with pedestrian button** project, or draw a supported circuit.
-2. Select **Simulation**. The component palette and properties give way to the Python editor, console, GPIO table and electrical measurements. Wiring is locked in this mode.
-3. Paste Python, open a UTF-8 `.py` file, or insert an example. The traffic-light project includes code. A blank editor runs the electrical circuit without a control program.
-4. Select **Run**. Hold a button with the mouse or focus it and hold **Space**/**Enter**. Switches toggle on each activation.
-5. Inspect voltage/current on the drawing and voltage/current/power in **Measurements**. The GPIO table shows BCM number, physical pin, mode, voltage and logic level.
-6. Select **Stop** to terminate the program and reset GPIOs and switches. **Reset** also clears displayed results and the console. Return to **Draw** to edit the circuit.
+1. Start a **New circuit → Empty circuit**, or select **Load battery–switch–lamp example** in Simulation. The editable example is also shipped as `Beispiel-Lampe.piwire`.
+2. Select **Circuit only**. Python controls are hidden; GPIO rows are hidden when the project has no Pi.
+3. Select **Run**, then click the switch or focus it and press Space/Enter. The lamp responds to its calculated power. Measurements include voltage, current and power.
+4. **Stop** ends the active session, clears measurements and disables contact interaction. **Reset** also clears the console and error display. Return to Draw to edit.
 
-Python code is saved with the `.piwire` project. **Save Python** also exports a standalone `.py` file. Opening a project never executes its code automatically. Changes made while a program runs take effect on the next Run, as indicated above the editor. Errors identify the source line where possible and keep the traceback in the console.
+No Python code is executed in Circuit-only mode, even if a project contains a saved program. Blank Python code also runs the electrical circuit without launching a Python worker. The pure DC session remains active until Stop, rather than reporting completion while its contacts are still interactive.
 
-The example pins are **BCM** numbers: red 17 (physical 11), yellow 27 (physical 13), green 22 (physical 15), pedestrian button 23 (physical 16), and ground physical 25. Other example programs use GPIO17; adjust them to your drawing.
+A ground symbol is optional for isolated circuits. Each electrically disconnected island receives its own numerical reference, preferring the negative terminal of a battery/supply. The UI identifies automatic references. This does not create a wire or merge unrelated nets. Node voltages from separate islands are relative to their respective references; component voltages are always terminal differences. Explicit grounds and Pi grounds continue to share node zero.
 
-## Supported programs
+## Model completeness and errors
+
+The coverage indicator counts components with an assigned model. **Any drawing-only component blocks calculation**, including a disconnected unsupported component. The desktop identifies it and disables Run; MCP rejects the start request. PiWire does not silently omit a transistor, capacitor or other unsupported element and then present a partial circuit's values.
+
+Directly shorted battery/supply terminals also block calculation. Unconnected terminals are reported, but deliberately open connections remain allowed. A circuit without a source reports that its readings will be zero. Electrical values are validated before ngspice is launched, with the affected component identified in the error.
+
+A solver timeout (5 seconds), missing runtime, invalid value or incomplete/non-finite solver output never leaves previous measurements visible. A new run can be started after correcting the drawing. A Python error identifies the source line where possible; its traceback remains in the console.
+
+## Electrical models
+
+| Model | Current behavior |
+| --- | --- |
+| Resistor | Positive resistance parsed from `value`, e.g. `330 Ω`, `4.7 kΩ`, `4,7 kΩ`, `1M` |
+| Lamp | Hot-filament resistance `R = rated voltage² / rated power`; power defaults to 1 W and is editable for the built-in lamp |
+| LED / diode | Generic diode characteristics; polarity matters; the value label does not load a manufacturer model |
+| Switch / button | Latching, momentary, normally closed and changeover contacts |
+| Battery / DC supply | Voltage from `value`, including a fixed 0.05 Ω series resistance |
+| Ground / junction | Common explicit reference and explicit electrical connections |
+| Voltmeter / ammeter | High-impedance voltage and low-impedance current measurement |
+| Raspberry Pi | 3.3 V GPIO, 3.3/5 V rails, pull resistors and common grounds |
+
+Lamp brightness is proportional to calculated power relative to rated power, clamped to 0–100%. The lamp warns above 105% of rated power. This simple resistive model has no thermal inertia, cold-filament inrush or physical destruction. Changing the built-in lamp's rated power changes its electrical resistance. Other additional catalog properties remain drawing data only and are identified in the inspector.
+
+Custom two-terminal symbols may select an available model. Terminal 1 maps to A/+ and terminal 2 to K/−. A custom lamp takes its rated voltage from `value` and uses the default 1 W rating. Raw SPICE statements are never accepted from value fields. Only wires and explicit junctions connect terminals; crossing lines alone do not connect. One Raspberry Pi per circuit is supported.
+
+Power follows the passive sign convention: positive power is absorbed by the component, negative power is delivered (for example by a battery). Tiny leakage through numerical stabilization and open-contact resistance can produce nonzero readings close to zero.
+
+## Optional Python and GPIO
+
+Choose **Circuit and Python** to open the editor, file controls and program examples. Code is saved with the project and opening a file never executes it automatically. Changes during a run apply on the next Run. Python runs in a separate interpreter with your user permissions, **not a security sandbox**; execute only trusted code. Stop forcibly terminates the worker and resets the session, so Python `finally` blocks are not guaranteed to run.
 
 | Interface | Included support |
 | --- | --- |
-| Standard Python | Python 3.12, including normal imports, loops, conditions, functions, threads and standard-library modules |
-| GPIO Zero 2.0.1 | Real library with a PiWire pin factory; digital inputs/outputs, LED, Button, PWMLED and pin events |
-| RPi.GPIO adapter | BCM/BOARD numbering, setup, input/output, channel lists, cleanup, event detection/callbacks, wait_for_edge and PWM duty cycle |
+| Standard Python | Python 3.12 standard library, loops, functions and threads |
+| GPIO Zero 2.0.1 | Digital inputs/outputs, LED, Button, PWMLED and events through the PiWire factory |
+| RPi.GPIO adapter | BCM/BOARD numbering, input/output, cleanup, callbacks, edge waits and PWM duty cycle |
 
-The GPIO transport is independent of these adapters. Additional libraries/languages can be added without replacing the circuit engine. This release does **not** provide arbitrary Raspberry Pi OS compatibility, `/dev` hardware emulation or all third-party packages. GPIO Zero classes that need unsupported peripherals are not guaranteed to work. SPI requests are rejected explicitly. I²C/SPI/UART devices are not simulated. Mock-pin debounce timing, contact bounce, hardware interrupts and real-time timing guarantees are not modeled.
-
-Python runs locally with your user permissions in a separate interpreter. It is **not a security sandbox**: run only trusted code. Stop forcibly terminates the worker, so Python `finally` blocks are not guaranteed to run. PiWire resets its virtual GPIO state itself. Separate execution keeps an infinite loop from blocking the editor.
-
-## Supported electrical models
-
-| Model | Behavior |
-| --- | --- |
-| Resistor | Resistance from the value field, such as `330 Ω`, `4.7 kΩ`, `4,7 kΩ` or `1M` |
-| LED and diode | Generic diode characteristics; polarity matters |
-| Switch/button | Latching, momentary, normally closed and changeover contacts |
-| Supply/battery | Voltage from the value field, such as `3.3 V` or `5 V` |
-| Ground/junction | Common reference and explicit electrical connections |
-| Voltmeter/ammeter | High-impedance voltage and low-impedance current measurement |
-| Raspberry Pi | 3.3 V GPIO, 3.3/5 V power rails, pull resistors and shared grounds |
-
-Custom two-terminal symbols can select a model in **Properties**. Terminal 1 maps to A/+ and terminal 2 to K/−. Their value field supplies resistance or source voltage where applicable. Unsupported parts are dimmed and listed as **not simulated**. They are omitted from the electrical calculation, so results for such circuits are incomplete. No raw SPICE statements are accepted from project value fields.
-
-Only terminals joined by wires or explicit junctions are connected. Crossing lines alone do not create a connection. One Raspberry Pi is supported per simulated circuit. The GPIO table uses BCM numbers; the drawing identifies physical header numbers.
+The traffic-light example uses BCM 17/27/22 for LEDs and BCM 23 for its button. The drawing labels physical header pins. Arbitrary Raspberry Pi OS compatibility, `/dev` emulation, I²C/SPI/UART devices, contact bounce and real-time timing guarantees are not provided.
 
 ## Accuracy and limits
 
-ngspice calculates DC operating points after changes. Capacitor/inductor transients, motors, relays, transistor models, thermal effects, CPU execution and time-domain signal plots are not included. PWM is an **averaged voltage**, not individual pulses; nonlinear loads under PWM may differ substantially from real hardware.
+ngspice recalculates a DC operating point after changes. Capacitor/inductor transients, motor/relay dynamics, transistor models, CPU execution and time-domain plots belong to later milestones. PWM is an **averaged voltage**, not a pulse train, so nonlinear loads can behave differently from real hardware.
 
-GPIO outputs use 3.3 V sources with 50 Ω series resistance, pull resistors use 50 kΩ, and rails/external sources include 0.05 Ω series resistance. Tiny leakage resistors stabilize floating nodes. Unconnected inputs have no modeled noise or metastability. These are illustrative models, not manufacturer-certified board models.
+GPIO drivers use a 3.3 V source and 50 Ω series resistance; pulls use 50 kΩ. Rails and external voltage sources use 0.05 Ω series resistance. Numerical leakage resistors stabilize nodes. Basic warnings use illustrative thresholds: LED current above 20 mA or reverse voltage below −5 V, resistor power above 0.25 W, GPIO output current above 16 mA, and lamp power above 105% of its rating. These are simplified models rather than manufacturer-certified board/component limits.
 
-Basic overload warnings use fixed illustrative thresholds: LED forward current above 20 mA or reverse voltage below −5 V, resistor dissipation above 0.25 W and output GPIO current above 16 mA. They do not cover every unsafe circuit or universal component ratings. An overload does not destroy the simulated component. Consult the actual board/component datasheet before building hardware.
+## Validation and packaging
 
-## Build and validation
-
-Runtime sources, checksums and build flags are recorded under each bundled runtime. `stage_runtime.py` downloads a SHA-256-pinned portable Python archive and builds a SHA-256-pinned, headless ngspice source archive. ngspice is built without X11, readline or OpenMP dependencies. Its complete source archive and notices are included. GPIO libraries retain their distribution notices.
+`node Source/test.cjs` and `node Source/simulation/tests/topology.cjs` validate editor compatibility, model transport and preflight checks. The Python suite includes independent references for the lamp, voltage divider, meter polarity, every supported contact type, separate floating circuits, invalid inputs, timeouts, missing solver data, worker-free DC sessions and restart after failure.
 
 ```sh
-cd Source
-python3 simulation/stage_runtime.py
-node test.cjs
-node simulation/tests/topology.cjs
-# Use the staged runtime's Python for integration tests.
-python3 simulation/check_bundle.py simulation
-python3 build.py mac-dev simulation
+python3 Source/simulation/stage_runtime.py
+node Source/test.cjs
+node Source/simulation/tests/topology.cjs
+# Use the staged Python for the current platform:
+PIWIRE_REQUIRE_NGSPICE=1 Source/simulation/runtime/linux-x86_64/python/bin/python3 -m unittest discover -s Source/simulation/tests -v
+python3 Source/simulation/check_bundle.py Source/simulation
+python3 Source/mcp/check_bundle.py Source/mcp
 ```
 
-Build Windows runtimes in MSYS2 MINGW64 with gcc/make/bison/flex and Python available. Source builds require a development toolchain; downloaded application packages require none. Universal Mac builds require both `macos-arm64` and `macos-x86_64` runtime directories. Packaged-app checks strip development Python/ngspice overrides and run a real interactive circuit using only bundled dependencies.
+The packaged Electron test exercises the real engine through the desktop, captures screenshots and checks switch mouse/keyboard interaction, model blocking, overloads, failed-value cleanup, Stop/Reset and recovery before the existing GPIO/MCP integration checks.
 
-## Installation packages
-
-- **Windows 10/11 x64:** run `PiWire-2.4.0-Windows-x64-Setup.exe`. It installs per user without an administrator prompt, adds a Start menu shortcut, registers the application for `.piwire` files and includes an uninstaller. Unknown files created inside the installation folder are preserved on uninstall.
-- **Linux x86-64, glibc 2.35+:** the DEB integrates PiWire into the application menu and registers project files. It declares ordinary desktop-library dependencies; Python and ngspice are bundled. AppImage is the portable alternative and requires FUSE (or extraction) and a kernel configuration that supports Chromium's namespace sandbox. On Ubuntu systems that restrict user namespaces, use the DEB, which installs Chromium's sandbox helper with its required ownership/permissions.
-- **macOS 13+, Apple Silicon/Intel:** open the universal DMG and drag PiWire into Applications. Both architectures' Python/ngspice runtimes are included. Open the installed app from Applications.
-
-The candidate Mac app is ad-hoc signed, not notarized. Windows publisher signing is not configured. Platform signing/notarization requires the owner's signing credentials; the build does not bypass operating-system checks.
+Builds pin/checksum Python and ngspice sources and retain notices/source archives. Installation packages contain the runtime: Windows EXE, Linux DEB/AppImage and a universal macOS DMG. Source builds require the development toolchain. Platform signing/notarization remains unchanged from previous versions.

@@ -320,6 +320,32 @@ const messages = {
 };
 
 const catalogMessages = {
+  "Lamp model: rated-voltage resistance, no warm-up or filament temperature.": "Lampenmodell: Widerstand bei Nennspannung, ohne Aufwärmphase oder Glühfadentemperatur.",
+  "New circuit": "Neue Schaltung",
+  "Start with an empty drawing or a Raspberry Pi header.": "Mit einer leeren Zeichenfläche oder einem Raspberry-Pi-Header beginnen.",
+  "Raspberry Pi circuit": "Schaltung mit Raspberry Pi",
+  "Empty circuit": "Leere Schaltung",
+
+  "Simulation mode": "Simulationsmodus",
+  "Circuit only": "Nur Schaltung",
+  "Circuit and Python": "Schaltung und Python",
+  "Load battery–switch–lamp example": "Beispiel Batterie–Schalter–Lampe laden",
+  "Battery · 6 V": "Batterie · 6 V",
+  "Light switch": "Lichtschalter",
+  "Lamp · 6 V / 1 W": "Lampe · 6 V / 1 W",
+  "Battery, switch and lamp": "Batterie, Schalter und Lampe",
+  "Not simulated: {0}. Start is blocked.": "Nicht simuliert: {0}. Der Start ist gesperrt.",
+  "{0}: source terminals are shorted together.": "{0}: Die Anschlüsse der Quelle sind kurzgeschlossen.",
+  "{0}: unconnected terminals {1}.": "{0}: Nicht verbundene Anschlüsse {1}.",
+  "Voltage reference: negative terminal of {0}.": "Spannungsbezug: Minuspol von {0}.",
+  "An isolated circuit uses its own voltage reference.": "Eine getrennte Schaltung verwendet einen eigenen Spannungsbezug.",
+  "No voltage source is present. Readings will be zero.": "Keine Spannungsquelle vorhanden. Die Messwerte bleiben null.",
+  "{0}: lamp rated power exceeded.": "{0}: Nennleistung der Lampe überschritten.",
+  "{0} of {1} components have a model.": "{0} von {1} Bauteilen haben ein Modell.",
+  "Calculation blocked: missing model or wiring error.": "Berechnung gesperrt: Modell fehlt oder Verdrahtungsfehler.",
+  "Calculation blocked": "Berechnung gesperrt",
+  "Circuit calculation failed: {0}": "Schaltung konnte nicht berechnet werden: {0}",
+
   "Boards and modules": "Boards und Module",
   "Passive components": "Passive Bauteile",
   "Semiconductors": "Halbleiter",

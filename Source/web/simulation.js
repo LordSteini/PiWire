@@ -1,7 +1,7 @@
 'use strict';
 let simulationMode=false, simulationBusy=false, simulationTimer=null, simulationState=null, simulationEpoch=0;
 let simulationRunningCode=null,simulationVisuals=null,simulationGPIOState=null;
-let simulationRunOwner=null, simulationProject=null;
+let simulationRunOwner=null, simulationProject=null, simulationAnalysis=null, simulationExecutionTouched=false, simulationRuntimeReady=false;
 const simulationMutationActions=new Set(['undo','redo','duplicate','deletePart','deleteWire','rotate','apply','autoRoute','renameProject','renamePart','symbols','toggleParts','toggleInspector']);
 const simulationDefaultCode=`from gpiozero import LED, Button
 from time import sleep
@@ -29,9 +29,40 @@ while True:
 `;
 function simulationCall(action,payload={}) { return native('simulation',{action,payload}); }
 function simulationControls(){
-  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython'])$(id).disabled=simulationBusy;
-  $('simulationStop').disabled=simulationBusy||simulationState?.state!=='running';
+  for(const id of ['simulationStart','drawingMode','simulateMode','loadSimulationExample','openPython','savePython','loadLampCircuit'])$(id).disabled=simulationBusy;
+  $('simulationStart').disabled=simulationBusy||!simulationRuntimeReady||simulationAnalysis?.ready===false;
+  $('simulationStop').disabled=simulationBusy||!simulationState?.active;
+  $('simulationExecution').disabled=simulationBusy||!!simulationState?.active;
 }
+function simulationLayout() {
+  const dc=$('simulationExecution').value==='dc';
+  $('simulationPythonControls').hidden=dc;
+  $('simulationGPIODetails').hidden=!simulationAnalysis?.hasPi;
+  $('simulationMeasurementsDetails').open=dc;
+}
+function simulationIssueText(issue) {
+  const part=doc.parts.find(p=>p.id===issue.part),name=part?.name||'';
+  const messages={unsupported:()=>tr('Not simulated: {0}. Start is blocked.',name),
+    'shorted-source':()=>tr('{0}: source terminals are shorted together.',name),
+    unconnected:()=>tr('{0}: unconnected terminals {1}.',name,(issue.pins||[]).join(', ')),
+    'automatic-reference':()=>issue.part?tr('Voltage reference: negative terminal of {0}.',name):tr('An isolated circuit uses its own voltage reference.'),
+    'no-source':()=>tr('No voltage source is present. Readings will be zero.'),
+    'lamp-overload':()=>tr('{0}: lamp rated power exceeded.',name),
+    'gpio-overload':()=>tr('GPIO {0}: Stromgrenze überschritten.',issue.gpio),
+    overload:()=>tr('Überlastung: {0}',name)};
+  return messages[issue.code]?.()||issue.message||issue.code;
+}
+function simulationFailed(error,log=true) {
+  clearTimeout(simulationTimer);simulationTimer=null;
+  const message=error.message||String(error);
+  simulationResult({state:'error',active:false,gpio:[],measurements:[],warnings:[],switches:{},failure:{kind:'circuit',message},console:log?message+'\n':''});
+}
+$('simulationExecution').onchange=()=>{simulationExecutionTouched=true;simulationLayout();};
+$('loadLampCircuit').onclick=()=>projectAction(async()=>{
+  if(!await mayDiscard())return;
+  await simulationStop();await native('reset');
+  showProject(C.lampExample());await simulationSetMode(true);
+});
 
 function simulationLog(text) {
   if(!text)return;
@@ -43,8 +74,9 @@ function simulationPaint() {
   if(!simulationMode)return;
   const state=simulationState??{};
   const measurements=new Map((state.measurements||[]).map(m=>[m.id,m]));
-  const warnings=new Set((state.warnings||[]).map(w=>w.part));
-  const compiled=simulationTopology??PiWireSimulation.compile(doc);
+  const warnings=new Set((state.warnings||[]).filter(w=>['overload','lamp-overload','gpio-overload'].includes(w.code)).map(w=>w.part));
+  const compiled=simulationTopology;
+  if(!compiled)return;
   for(const part of doc.parts) {
     const group=[...$('scene').querySelectorAll('[data-part]')].find(node=>node.dataset.part===part.id);
     if(!group)continue;
@@ -52,6 +84,13 @@ function simulationPaint() {
     group.classList.toggle('simulation-unsupported',model==='none');
     group.classList.toggle('simulation-warning',warnings.has(part.id)||(part.kind==='pi'&&(state.warnings||[]).some(w=>w.code==='gpio-overload')));
     const measurement=measurements.get(part.id);
+    if(model==='lamp') {
+      const brightness=measurement?.brightness||0;
+      group.dataset.brightness=String(brightness);
+      group.style.filter=brightness>.01?`drop-shadow(0 0 ${4+brightness*10}px #e9b33a)`:'';
+      const bulb=group.querySelector('circle[r="22"]');
+      if(bulb){bulb.setAttribute('fill','#f4bd38');bulb.setAttribute('fill-opacity',String(brightness*.85));}
+    }
     if(model==='led') {
       const brightness=Math.min(1,Math.max(0,(measurement?.current||0)/.008));
       group.style.filter=brightness>.01?`drop-shadow(0 0 ${3+brightness*7}px ${part.color||'#bd2c43'})`:'';
@@ -60,9 +99,25 @@ function simulationPaint() {
     }
     if(['switch','button','closedSwitch','changeover'].includes(model)) {
       group.classList.add('simulation-switch');
-      group.setAttribute('role','button');group.setAttribute('tabindex',state.nodes?'0':'-1');group.setAttribute('aria-disabled',String(!state.nodes));
+      group.setAttribute('role','button');group.setAttribute('tabindex',state.active&&state.nodes?'0':'-1');group.setAttribute('aria-disabled',String(!state.active||!state.nodes));
       group.setAttribute('aria-label',part.name);group.setAttribute('aria-pressed',String(!!state.switches?.[part.id]));
-      if(state.switches?.[part.id])group.classList.add('simulation-closed');
+      const actuated=!!state.switches?.[part.id];
+      if(actuated)group.classList.add('simulation-closed');
+      if(part.kind==='switch'&&actuated){
+        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')==='M-50 0H-19M19 0H50M-16 -2L16 -22');
+        blade?.setAttribute('d','M-50 0H-19M19 0H50M-18 0H18');
+      }
+      if(part.kind==='button'&&actuated){
+        const blade=document.createElementNS('http://www.w3.org/2000/svg','path');blade.setAttribute('d','M-18 0H18');group.append(blade);
+      }
+      if(part.kind==='changeover'){
+        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')?.startsWith('M-50 0H-19M-16 -2'));
+        blade?.setAttribute('d',`M-50 0H-18L20 ${actuated?-20:20}M22 -20H50M22 20H50`);
+      }
+      if(part.kind==='closedSwitch'&&actuated){
+        const blade=[...group.querySelectorAll('path')].find(p=>p.getAttribute('d')?.includes('M-18 0H18M-5 -15'));
+        blade?.setAttribute('d','M-50 0H-19M19 0H50M-18 0L16 -20M-5 -15L5 15');
+      }
     }
     if(measurement&&part.kind!=='junction') {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
@@ -81,13 +136,14 @@ function simulationResult(result) {
   simulationState=result;
   simulationLog(result.console);
   const labels={running:'Läuft',completed:'Beendet',idle:'Bereit',error:'Fehler'};
-  $('simulationStatus').textContent=tr(labels[result.state]||'Bereit');
-  const warnings=result.warnings||[];
-  $('simulationWarnings').textContent=warnings.map(w=>{
-    const part=doc.parts.find(p=>p.id===w.part);
-    return w.code==='unsupported'?tr('Nicht simuliert: {0}',part?.name||''):
-      w.code==='gpio-overload'?tr('GPIO {0}: Stromgrenze überschritten.',w.gpio):tr('Überlastung: {0}',part?.name||'');
-  }).join('\n');
+  $('simulationStatus').dataset.state=simulationAnalysis?.ready===false?'blocked':result.state;
+  $('simulationStatus').textContent=tr(simulationAnalysis?.ready===false&&result.state==='idle'?'Calculation blocked':labels[result.state]||'Bereit');
+  const warnings=[...(simulationAnalysis?.issues||[]),...(result.warnings||[])];
+  const unique=[...new Map(warnings.map(w=>[JSON.stringify(w),w])).values()];
+  $('simulationWarnings').textContent=unique.filter(w=>w.code!=='automatic-reference').map(simulationIssueText).join('\n');
+  $('simulationReference').textContent=unique.filter(w=>w.code==='automatic-reference').map(simulationIssueText).join(' ');
+  $('simulationCoverage').dataset.blocked=String(simulationAnalysis?.ready===false);
+  if(simulationAnalysis)$('simulationCoverage').textContent=tr('{0} of {1} components have a model.',simulationAnalysis.supported,simulationAnalysis.total)+(simulationAnalysis.ready?'':' '+tr('Calculation blocked: missing model or wiring error.'));
   const rows=(result.measurements||[]).map(m=>{
     const part=doc.parts.find(p=>p.id===m.id);
     return `<tr><td>${C.esc(part?.name||'')}</td><td>${m.voltage.toFixed(2)}</td><td>${(m.current*1000).toFixed(2)}</td><td>${(m.power*1000).toFixed(2)}</td></tr>`;
@@ -101,7 +157,7 @@ function simulationResult(result) {
   simulationControls();
   const errorLine=Number.isInteger(result.errorLine)?result.errorLine:null;
   $('simulationError').hidden=result.state!=='error';
-  $('simulationError').textContent=errorLine?tr('Programmfehler in Zeile {0}. Details stehen in der Konsole.',errorLine):tr('Programmfehler. Details stehen in der Konsole.');
+  $('simulationError').textContent=result.failure?tr('Circuit calculation failed: {0}',result.failure.message):errorLine?tr('Programmfehler in Zeile {0}. Details stehen in der Konsole.',errorLine):tr('Programmfehler. Details stehen in der Konsole.');
   if(newError&&errorLine&&simulationRunningCode===$('simulationCode').value){
     const text=$('simulationCode'),lines=text.value.split('\n');
     const offset=lines.slice(0,errorLine-1).reduce((n,line)=>n+line.length+1,0);
@@ -113,6 +169,7 @@ function simulationResult(result) {
 async function simulationStop(action='stop') {
   clearTimeout(simulationTimer);simulationTimer=null;simulationEpoch++;heldSimulationButton=null;
   const epoch=simulationEpoch;
+  if(simulationState)simulationState.active=false;simulationControls();
   const result=await simulationCall(action);
   if(simulationMode&&epoch===simulationEpoch)simulationResult(result);
   simulationRunOwner=null;
@@ -124,8 +181,8 @@ function simulationSchedule(epoch) {
     try {
       const result=await simulationCall('poll');
       if(epoch!==simulationEpoch)return;
-      simulationResult(result);simulationSchedule(epoch);
-    } catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');}
+      simulationResult(result);if(result.active)simulationSchedule(epoch);
+    } catch(error){simulationFailed(error);}
   },100);
 }
 async function simulationSetMode(enabled) {
@@ -142,53 +199,60 @@ async function simulationSetMode(enabled) {
     for(const id of simulationMutationActions)$(id).disabled=enabled;
     if(!enabled)changed();
     if(enabled) {
+      simulationRuntimeReady=false;
       $('simulationCode').value=doc.simulation?.code??'';
-      simulationRunningCode=null;simulationEditorStatus();
-      try{simulationTopology=PiWireSimulation.compile(doc);}catch(error){simulationTopology=null;simulationState=null;simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');throw error;}
-      simulationState={measurements:[],switches:{},warnings:simulationTopology.parts.filter(p=>p.model==='none').map(p=>({code:'unsupported',part:p.id})),state:'idle'};
+      simulationRunningCode=null;simulationExecutionTouched=false;
+      $('simulationExecution').value=$('simulationCode').value.trim()?'python':'dc';
+      simulationEditorStatus();
+      try{simulationAnalysis=PiWireSimulation.analyze(doc);simulationTopology=simulationAnalysis.circuit;simulationLayout();}catch(error){simulationTopology=null;simulationAnalysis={ready:false,issues:[{code:'invalid-topology',message:error.message,severity:'error'}],total:doc.parts.length,supported:doc.parts.filter(p=>C.simulationInfo(p).model!=='none').length,hasPi:doc.parts.some(p=>p.kind==='pi')};simulationFailed(error);throw error;}
+      simulationState={measurements:[],switches:{},warnings:[],state:'idle',active:false};
       simulationResult(simulationState);
       $('simulationStatus').textContent=tr('Laufzeit wird geladen …');
       try {
-        const status=await simulationCall('status');
-        $('simulationStatus').textContent=status.ngspice?tr('Bereit'):tr('ngspice fehlt');
+        const status=await simulationCall('status');simulationRuntimeReady=!!status.ngspice;
+        $('simulationStatus').textContent=!simulationAnalysis.ready?tr('Calculation blocked'):status.ngspice?tr('Bereit'):tr('ngspice fehlt');
         if(!status.ngspice)simulationLog(tr('Das App-Paket ist unvollständig: Die mitgelieferte Simulationslaufzeit fehlt.')+'\n');
         if(!status.gpiozero)simulationLog(tr('gpiozero ist nicht installiert. RPi.GPIO ist verfügbar.')+'\n');
-      } catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Laufzeit fehlt');}
+      } catch(error){simulationRuntimeReady=false;simulationFailed(error);$('simulationStatus').textContent=tr('Laufzeit fehlt');}
     }
     setView();render(false);inspect();
   } finally{simulationBusy=false;simulationControls();}
 }
 $('drawingMode').onclick=()=>simulationSetMode(false).catch(e=>toast(e.message));
 $('simulateMode').onclick=()=>simulationSetMode(true).catch(e=>toast(e.message));
-async function startSimulation({code=$('simulationCode').value, dc=false, workspace, owner=null}={}) {
+async function startSimulation({code=$('simulationCode').value, dc, workspace, owner=null}={}) {
   if(simulationBusy)throw Error('The simulation is busy');
   simulationBusy=true;simulationControls();
   try {
     await simulationStop();
     $('simulationConsole').textContent='';
     const epoch=simulationEpoch;
-    simulationRunningCode=code;
+    const pureCircuit=dc===undefined?$('simulationExecution').value==='dc':dc;
+    $('simulationExecution').value=pureCircuit?'dc':'python';simulationLayout();
+    simulationAnalysis=PiWireSimulation.analyze(doc);
+    if(!simulationAnalysis.ready)throw Error(tr('Calculation blocked: missing model or wiring error.'));
+    simulationRunningCode=pureCircuit?'':code;
     simulationProject=structuredClone(doc);
     $('simulationStatus').textContent=tr('Startet …');
-    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(simulationProject),code:dc?'':code,dc,workspace});
+    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(simulationProject),code:pureCircuit?'':code,dc:pureCircuit,workspace});
     if(epoch!==simulationEpoch)return;
     simulationRunOwner=owner;
     simulationResult(result);simulationSchedule(epoch);
     return result;
-  }catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');throw error;}
+  }catch(error){simulationProject=null;simulationFailed(error);throw error;}
   finally{simulationBusy=false;simulationControls();}
 }
 $('simulationStart').onclick=()=>startSimulation().catch(()=>{});
-$('simulationStop').onclick=()=>simulationStop().catch(e=>simulationLog(e.message+'\n'));
+$('simulationStop').onclick=()=>simulationStop().catch(e=>simulationFailed(e));
 async function resetSimulation() {
   const result=await simulationStop('reset');
   simulationState=null;simulationProject=null;simulationVisuals=null;simulationGPIOState=null;
   $('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';
-  $('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);
+  $('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';simulationResult({state:'idle',active:false,measurements:[],gpio:[],warnings:[],switches:{}});
   return {state:result.state,gpio:[],measurements:[],warnings:[],switches:{},console:'',errorLine:null};
 }
 $('simulationReset').onclick=()=>resetSimulation().catch(e=>simulationLog(e.message+'\n'));
-$('simulationCode').oninput=()=>{doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
+$('simulationCode').oninput=()=>{if(!simulationExecutionTouched&&$('simulationCode').value.trim()){$('simulationExecution').value='python';simulationLayout();}doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
 function insertSimulationText(text){
   const editor=$('simulationCode');editor.focus();
   if(!document.execCommand('insertText',false,text)){
@@ -221,7 +285,7 @@ document.addEventListener('click',event=>{
 },true);
 let heldSimulationButton=null;
 async function simulationSwitch(part,closed) {
-  if(!simulationState?.nodes)throw Error('Start the simulation first');
+  if(!simulationState?.nodes||!simulationState.active)throw Error('Start the simulation first');
   const epoch=simulationEpoch;
   const result=await simulationCall('switch',{part,closed});
   if(epoch===simulationEpoch)simulationResult(result);
@@ -267,11 +331,11 @@ window.exitSimulationForProject=()=>{
   clearTimeout(simulationTimer);simulationEpoch++;
   if(simulationMode||simulationState)simulationCall('stop').catch(()=>{});
   simulationMode=false;simulationState=null;heldSimulationButton=null;simulationVisuals=null;simulationGPIOState=null;simulationTopology=null;simulationRunningCode=null;
-  simulationRunOwner=null;simulationProject=null;
+  simulationRunOwner=null;simulationProject=null;simulationAnalysis=null;simulationRuntimeReady=false;
   document.body.classList.remove('simulation-mode');$('simulationPane').hidden=true;
   $('drawingMode').setAttribute('aria-pressed','true');$('simulateMode').setAttribute('aria-pressed','false');
   for(const id of simulationMutationActions)$(id).disabled=false;
-  $('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';$('simulationGPIO').textContent='';$('simulationError').hidden=true;
+  $('simulationConsole').textContent='';$('simulationReference').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';$('simulationGPIO').textContent='';$('simulationError').hidden=true;
 };
 
 let simulationTopology=null;
@@ -280,7 +344,7 @@ function simulationEditorStatus(){
   $('simulationCursor').textContent=tr('Zeile {0}, Spalte {1}',lines.length,lines.at(-1).length+1);
   $('simulationLineNumbers').textContent=Array.from({length:editor.value.split('\n').length},(_,i)=>i+1).join('\n');
   $('simulationLineNumbers').scrollTop=editor.scrollTop;
-  const pending=simulationState?.state==='running'&&simulationRunningCode!==editor.value;
+  const pending=$('simulationExecution').value==='python'&&simulationState?.state==='running'&&simulationRunningCode!==editor.value;
   $('simulationCodeState').textContent=pending?tr('Änderungen werden beim nächsten Start übernommen.'):'';
 }
 $('simulationCode').addEventListener('keyup',simulationEditorStatus);

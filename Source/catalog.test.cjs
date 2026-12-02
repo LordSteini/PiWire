@@ -55,7 +55,8 @@ for(const item of C.catalog) {
   assert.throws(()=>C.validateParameters({...part,parameters:{unknown:1}}));
   for(const value of [null,[],true,4])assert.throws(()=>C.validateParameters({...part,parameters:value}));
 }
-assert.deepEqual(supported,legacy.filter(t=>t.supported).map(t=>t.kind),'Catalog expansion does not silently enable new simulation models');
+assert(supported.includes('lamp'));
+assert.deepEqual(supported.filter(kind=>kind!=='lamp'),legacy.filter(t=>t.supported).map(t=>t.kind),'Legacy simulation models are unchanged; lamp is explicitly supported');
 let drawing={version:2,title:'Parameters',parts:[],wires:[]};
 drawing=Edit.apply(drawing,[{op:'add_part',kind:'lamp',id:'lamp',x:0,y:0,changes:{parameters:{ratedPower:2}}}]).project;
 assert.equal(drawing.parts[0].parameters.ratedPower,2);

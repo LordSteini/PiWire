@@ -1,6 +1,6 @@
 # Component catalog
 
-PiWire contains **96 drawing templates**, grouped into ten categories. Fourteen templates currently have built-in DC simulation support; custom two-terminal symbols can select an existing model. All 62 new templates are drawing-only in this milestone.
+PiWire contains **96 drawing templates**, grouped into ten categories. Fifteen templates currently have built-in DC simulation support; custom two-terminal symbols can select an existing model. All 62 new templates are drawing-only in this milestone.
 
 ## Scope and standard references
 
@@ -8,7 +8,7 @@ This milestone covers electronics and Raspberry Pi circuits. It does not claim c
 
 ## Using the catalog
 
-Filter by category or search by name, type identifier or terminal label. English and German component names are searchable in either interface language. The inspector identifies the current model support and the meaning/unit of the value field. Additional numeric properties have validated ranges and are saved with the drawing. **Additional properties do not yet change the simulation.** In particular, lamp power, source current limit, initial capacitor voltage and wiper position are currently drawing data only.
+Filter by category or search by name, type identifier or terminal label. English and German component names are searchable in either interface language. The inspector identifies the current model support and the meaning/unit of the value field. Additional numeric properties have validated ranges and are saved with the drawing. **Lamp rated power now affects its resistive DC model.** Other additional properties, including source current limit, initial capacitor voltage and wiper position, remain drawing data only. The inspector identifies such stored-only values.
 
 ## Inventory
 
@@ -139,7 +139,7 @@ Terminal keys in project files are zero-based indices in the order listed below,
 
 | Kind | Template | Terminal order | Current simulation |
 | --- | --- | --- | --- |
-| `lamp` | Lamp | 1, 2 | Drawing only |
+| `lamp` | Lamp | 1, 2 | Built-in DC |
 | `motor` | DC motor | +, − | Drawing only |
 | `servo` | Servo | VCC, GND, PWM | Drawing only |
 | `buzzer` | Buzzer | +, − | Drawing only |
@@ -181,8 +181,8 @@ Named devices are functional connection templates. VCC/GND/OUT may normalize dev
 ## Next milestones
 
 1. Catalog milestone: 96 templates, categories, properties and explicit model coverage.
-2. Harden existing simulation; add the Pi-free battery/switch/lamp reference workflow and lamp model.
+2. Simulation hardening: complete-model preflight, Pi-free battery/switch/lamp workflow, lamp model, isolated voltage references and failure-state cleanup.
 3. Implement models for the remaining catalog, then transient simulation, stateful loads and concrete peripheral protocols.
 4. Improve plots and workflow. Net labels, bus routing, hierarchical schematics and automatic relay assembly linkage are separate editor work.
 
-Do not treat a drawing-only component as an electrical model. Current unsupported parts are omitted from the calculation and reported as unsupported; simulation completeness handling is part of milestone 2.
+Do not treat a drawing-only component as an electrical model. Unsupported parts now block calculation. The desktop and MCP never calculate a partial circuit while silently omitting these parts.

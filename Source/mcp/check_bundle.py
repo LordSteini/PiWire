@@ -150,8 +150,26 @@ def check(base):
 
             image(target)
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'dc'})
-            assert mcp.call('simulation_poll', target)['state'] == 'completed'
+            assert mcp.call('simulation_poll', target)['active'] is True
             mcp.call('simulation_stop', target)
+            lamp_target={'target':{'path':'Lamp.piwire'}}
+            mcp.call('project_create',{'path':'Lamp.piwire','template':'lamp'})
+            lamp=mcp.call('project_read',lamp_target)
+            lamp_revision=lamp['revision']
+            contact=next(p for p in lamp['project']['parts'] if p['kind']=='switch')
+            off=mcp.call('simulation_start',{**lamp_target,'revision':lamp_revision,'mode':'dc'})
+            assert off['active'] and off['gpio']==[] and off['measurements'][-1]['brightness']==0
+            before_lamp=image({**lamp_target,'simulation':True})
+            on=mcp.call('simulation_switch',{**lamp_target,'part':contact['id'],'closed':True})
+            assert on['measurements'][-1]['brightness']>.98
+            assert abs(on['measurements'][-1]['current']-6/36.15)<1e-6
+            assert image({**lamp_target,'simulation':True})!=before_lamp
+            mcp.call('simulation_stop',lamp_target)
+            assert mcp.call('simulation_poll',lamp_target)['measurements']==[]
+            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'npn','x':0,'y':0}]})
+            mcp.call('simulation_start',{**lamp_target,'revision':unsupported['revision'],'mode':'dc'},error='No simulation model')
+            mcp.call('render',{**lamp_target,'simulation':True},error='Start a simulation')
+            print('PASS: packaged Pi-free lamp, active DC session, current/brightness, stop and blocked partial simulation')
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
 
             def wait(predicate):

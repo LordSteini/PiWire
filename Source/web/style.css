@@ -473,3 +473,12 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 .component-details{display:flex;flex-direction:column;gap:7px;margin-bottom:20px;padding:10px;border:1px solid var(--line);border-radius:7px;font-size:11px;line-height:1.5}
 .component-details small{color:var(--muted);font-size:10px}.component-details strong{font-weight:600}#componentSupport[data-support="drawing"]{color:var(--muted)}
 #componentParameters{border-top:1px solid var(--line);padding-top:12px}#componentParameters:empty{display:none}
+
+#simulationExecution{width:100%;padding:8px;border:1px solid var(--control-line);border-radius:7px;background:var(--surface);color:var(--text)}
+#simulationCoverage{font-size:11px;line-height:1.55;color:var(--muted);margin:10px 0}
+.simulation-example-actions button{width:100%;font-size:11px;margin:0 0 12px}
+#simulationPythonControls[hidden]{display:none}
+
+#simulationStatus[data-state="error"],#simulationStatus[data-state="blocked"]{color:var(--danger)}
+#simulationCoverage[data-blocked="true"]{color:var(--danger);padding:8px;border:1px solid var(--error-line);border-radius:6px;background:var(--error-bg)}
+#simulationReference:empty{display:none}

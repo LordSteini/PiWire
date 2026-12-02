@@ -11,7 +11,7 @@ const categories = [
   ['logic','Digital logic'], ['output','Indicators and actuators'],
   ['measurement','Measurement'], ['custom','Custom symbols'],
 ].map(([id,name]) => ({id,name}));
-const simulationModels = ['none','resistor','led','diode','switch','button','supply','voltmeter','ammeter'];
+const simulationModels = ['none','resistor','lamp','led','diode','switch','button','supply','voltmeter','ammeter'];
 const categoryKinds = {
   boards:['pi','i2c','spi','sensor'],
   passive:['resistor','capacitor','elco','pot','inductor','transformer'],
@@ -91,7 +91,7 @@ const additions = [
 for (const [kind,name,value,pins,category,glyph,positions] of additions) {
   catalog.push({kind,name,value,pins,category,glyph,positions});
 }
-const legacyModels = new Set(['pi','resistor','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
+const legacyModels = new Set(['pi','resistor','lamp','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
 const legacyRoles = {
   resistor:['terminal','terminal'], led:['anode','cathode'], diode:['anode','cathode'],
   zener:['anode','cathode'], npn:['base','collector','emitter'], mosfet:['gate','drain','source'],
@@ -143,6 +143,7 @@ for (const item of catalog) {
   item.valueLabel = valueTypes[item.kind]?.[0] ?? 'Value / label';
   item.unit = valueTypes[item.kind]?.[1] ?? '';
   item.parameters = parameterSchemas[item.kind] ?? [];
+  for(const parameter of item.parameters)parameter.simulated=item.kind==='lamp'&&parameter.key==='ratedPower';
   item.simulation = {model:legacyModels.has(item.kind)?item.kind:'none', status:legacyModels.has(item.kind)?'dc':item.kind==='custom'?'assignable':'drawing'};
   // No exact IEC symbol identifier is claimed without checking the normative entry.
   item.standard = {family:'IEC 60617', style:item.category==='boards'||item.kind==='custom'?'functional-block':'IEC-style', reference:null, verified:false};
@@ -755,6 +756,7 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
       }
     } else {
       if (p.kind === 'led' && !printing) out += `<path d="M-16 -18L16 0L-16 18Z" fill="currentColor" fill-opacity="${reading ? .05 + brightness * .9 : .2}" stroke="none"/>`;
+      if(p.kind==='lamp'&&reading?.lamp!==undefined&&!printing)out+=`<circle r="21" fill="#f4bd38" fill-opacity="${Math.max(0,Math.min(1,reading.lamp))}" stroke="none"/>`;
       out += body(p.kind);
       if (p.kind === 'resistor' && !p.hideValue && p.value) {
         const length = Array.from(p.value).length;
@@ -823,7 +825,8 @@ function svg(d, opts = {}) {
   const {x, y, w, h} = boundsOfDrawing;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="${x} ${y} ${w} ${h}" style="background:white;font-family:Georgia,'Times New Roman',serif"><title>${esc(d.title || translate('Schaltplan'))}</title>${content}</svg>`;
 }
-function blankProject() {
+function blankProject(withPi=true) {
+  if(!withPi)return {version:2,title:translate('Neuer Schaltplan'),parts:[],wires:[]};
   const pi = make('pi', 260, 460);
   pi.piPins = Array.from({length:40}, (_, index) => index + 1);
   return {version:2, title:translate('Neuer Schaltplan'), parts:[pi], wires:[]};
@@ -869,6 +872,18 @@ function tourExample() {
   return {version:2, title:translate('Beispiel: Ampel mit Fußgängertaster'), parts, wires};
 }
 
+function lampExample() {
+  const battery=make('battery',300,260), contact=make('switch',600,260), lamp=make('lamp',600,500);
+  battery.value='6 V';battery.name=translate('Battery · 6 V');
+  contact.name=translate('Light switch');lamp.name=translate('Lamp · 6 V / 1 W');lamp.value='6 V';lamp.parameters={ratedPower:1};
+  const connect=(a,ap,b,bp,bends=[])=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends,manual:true});
+  return {version:2,title:translate('Battery, switch and lamp'),parts:[battery,contact,lamp],wires:[
+    connect(battery,0,contact,0,[{x:250,y:140},{x:550,y:140}]),
+    connect(contact,1,lamp,0,[{x:760,y:260},{x:760,y:400},{x:550,y:400}]),
+    connect(lamp,1,battery,1,[{x:760,y:500},{x:760,y:640},{x:350,y:640}]),
+  ],simulation:{version:1,code:''}};
+}
+
 function example(){let pi=make('pi',260,370),r=make('resistor',650,420),l=make('led',650,520);r.rotation=l.rotation=90;let wire=(a,ap,b,bp)=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends:[]});return{version:2,title:translate('LED am Raspberry Pi'),parts:[pi,r,l],wires:[wire(pi,11,r,0),wire(r,1,l,0),wire(l,1,pi,25)]};}
 function importDoc(raw){let d=structuredClone(raw);if(d.version===1){let map={Pi:'pi',R:'resistor',LED:'led','⊗':'lamp',SW:'switch',C:'capacitor',D:'diode',Q:'npn',K:'relay',M:'motor',BZ:'buzzer',BAT:'battery',PS:'supply',GND:'ground','●':'junction',IC:'custom',F:'fuse',J:'connector'};d.parts=d.parts.map(p=>({...make(map[p.symbol]||'custom',p.x+100,p.y+70),id:p.id,name:p.name,value:p.value,pins:p.symbol==='Pi'?[]:p.pins,piPins:p.symbol==='Pi'?Array.from({length:40},(_,i)=>i+1):[]}));d.wires=d.wires.map(w=>({...w,color:'#263238',bends:[],a:{...w.a,pin:String(w.a.pin+(d.parts.find(p=>p.id===w.a.part)?.kind==='pi'?1:0))},b:{...w.b,pin:String(w.b.pin+(d.parts.find(p=>p.id===w.b.part)?.kind==='pi'?1:0))}}));d.version=2;d.title=translate('Importierter Schaltplan');}
 if(d.simulation!==undefined && (!d.simulation||d.simulation.version!==1||typeof d.simulation.code!=='string'||d.simulation.code.length>200000))throw Error('Invalid simulation program');
@@ -882,6 +897,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 

@@ -83,3 +83,9 @@ Wechsle zu **Simulation**, um Pythoncode gegen deine Schaltung auszuführen. Du 
 ## Bauteilkatalog
 
 Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert und beeinflussen die Simulation noch nicht. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.
+
+## Simulation ohne Raspberry Pi
+
+Unter **Neu → Leere Schaltung** beginnst du ohne Pi-Header. Im Simulationsbereich lädt **Beispiel Batterie–Schalter–Lampe laden** eine fertige Schaltung. Wähle **Nur Schaltung** und starte die Berechnung. Ein Klick auf den Schalter oder Leertaste/Enter schaltet die Lampe. Pythoncode und ein Massesymbol sind dafür nicht erforderlich; der automatisch gewählte Spannungsbezug wird angezeigt.
+
+Die Lampe verwendet Nennspannung und Nennleistung für ein vereinfachtes Widerstandsmodell. Fehlende Modelle und direkt kurzgeschlossene Quellen sperren die Berechnung. Fehler, Stoppen und Zurücksetzen entfernen alte Messwerte. Zeitabhängige Bauteilmodelle folgen in einem späteren Schritt. Details und Grenzen stehen in der [Simulationsdokumentation](simulation.md).

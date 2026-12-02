@@ -36,7 +36,7 @@ The editor shows a **Stop sharing live project** control while the project is sh
 | --- | --- |
 | `workspace_list`, `component_catalog` | Find project files, component templates, physical GPIO pins and simulation models |
 | `project_read`, `project_geometry` | Read project data, its revision, terminal keys and routed segments |
-| `project_create`, `project_apply` | Start from a blank, LED or traffic-light template, copy a project, or apply a batch of schematic and program edits |
+| `project_create`, `project_apply` | Start from a Pi-header (`blank`), empty electronics (`circuit`), battery–lamp (`lamp`), LED or traffic-light template, copy a project, or apply a batch of schematic and program edits |
 | `file_read`, `python_write`, `symbol_write` | Read, create or replace editable Python programs and custom symbols |
 | `render`, `project_export`, `symbol_render` | Inspect an inline PNG or write an export to disk. A project can be cropped to an `area` in drawing coordinates. |
 | `simulation_runtime`, `simulation_start`, `simulation_poll`, `simulation_switch`, `simulation_stop`, `simulation_reset` | Check the runtime, run a DC circuit or Python program, inspect the result, press or release switches and buttons, stop or reset |
@@ -69,3 +69,5 @@ python3 Source/mcp/check_bundle.py Source/mcp
 The source smoke check uses Node.js on PATH and PiWire's staged Python/ngspice runtime for the current architecture. To verify an installed bundle, pass the app or installation directory instead of `Source/mcp`.
 
 If macOS code signing fails because a synced folder adds Finder metadata during a build, set `PIWIRE_MAC_BUILD_OUTPUT` to an unsynced local directory for the build and packaging commands.
+
+DC sessions return `state: "running"` and `active: true` until explicitly stopped, so contacts remain interactive. Python completion still reports `completed`; the circuit stays active for inspection until Stop. Stop and Reset clear measurement data. Unsupported components reject `simulation_start` instead of producing partial results. The lamp model uses `value` as rated voltage and `parameters.ratedPower` in watts (default 1 W, including custom two-terminal lamp symbols).

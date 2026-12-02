@@ -95,13 +95,14 @@ jobs:
             tail -100 Source/build/catalog-check/editor.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Upload catalog review screenshots
+      - name: Upload editor review screenshots
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: PiWire-catalog-review
+          name: PiWire-editor-review
           path: |
             Source/build/catalog-check/*.png
+            Source/build/simulation-review/*.png
             Source/build/catalog-check/editor.log
           if-no-files-found: ignore
       - name: Archive native runtime

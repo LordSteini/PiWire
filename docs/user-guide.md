@@ -83,3 +83,7 @@ Switch to **Simulation** to run Python against your circuit, open/save Python fi
 ## Component catalog
 
 The palette now contains 96 templates in ten categories. Use the category filter or search by English/German name, type or terminal label. The inspector shows current simulation support and validated additional properties. These additional values are saved with the drawing and do not yet affect simulation. See the [complete catalog and compatibility notes](component-catalog.md).
+
+## Electronics simulation
+
+Choose **New circuit → Empty circuit** for a drawing without a Pi header. In Simulation, load the battery–switch–lamp example and select **Circuit only**. No Python or ground symbol is required. The panel identifies automatic voltage references. Lamp rated voltage and power drive a simplified resistive model. Unsupported components and directly shorted sources block calculation; errors, Stop and Reset clear old measurements. See [simulation behavior and model limits](simulation.md).

@@ -142,13 +142,15 @@ function createServer(workspace, python, live, version) {
     };
   });
   tool('project_create', 'Create a new project from a blank, LED or traffic-light template, or save a copy of a project.', {
-    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','led','traffic_light']).optional(),
+    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','circuit','lamp','led','traffic_light']).optional(),
     source: target.optional(),
   }, async args => {
     if (args.source && args.template) throw Error('Choose a project source or a template');
     let project;
     if (args.source) project = (await readProject(args.source)).project;
     else if (!args.template || args.template === 'blank') project = C.blankProject();
+    else if(args.template==='circuit')project=C.blankProject(false);
+    else if(args.template==='lamp')project=C.lampExample();
     else {
       const fixture = args.template === 'led' ? 'Beispiel-LED.piwire' : 'Beispiel-Ampel.piwire';
       project = C.importDoc(parses(await readFile(new URL('../' + fixture, import.meta.url), 'utf8')));
