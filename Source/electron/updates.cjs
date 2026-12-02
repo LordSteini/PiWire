@@ -5,15 +5,12 @@ const {createHash, randomUUID} = require('node:crypto');
 
 const repository = 'LordSteini/PiWire';
 const github = 'https://github.com/' + repository;
-const api = 'https://api.github.com/repos/' + repository + '/releases/latest';
-let release;
+const api = 'https://api.github.com/repos/' + repository + '/releases?per_page=100';
+let releases = new Map();
 let download;
-let checked = false;
 let downloading = false;
 
 async function check() {
-  if (checked) throw new Error('Update check already attempted');
-  checked = true;
   const response = await net.fetch(api, {
     headers: {'Accept': 'application/vnd.github+json', 'User-Agent': 'PiWire'},
     redirect: 'error',
@@ -22,20 +19,21 @@ async function check() {
   });
   if (!response.ok) throw new Error('Release metadata unavailable');
   const result = await response.json();
-  if (!/^v?\d+\.\d+(?:\.\d+)?$/.test(result.tag_name) || !Array.isArray(result.assets)) {
-    throw new Error('Invalid release metadata');
-  }
-  release = result;
-  return {tag_name: release.tag_name, assets: release.assets.map(({name}) => ({name}))};
+  if (!Array.isArray(result)) throw new Error('Invalid release metadata');
+  releases = new Map(result
+    .filter(item => item && !item.draft && !item.prerelease &&
+      typeof item.tag_name === 'string' && /^v?\d+\.\d+(?:\.\d+)?$/.test(item.tag_name) && Array.isArray(item.assets))
+    .map(item => [item.tag_name, item.assets.filter(asset => asset && typeof asset.name === 'string' &&
+      Number.isInteger(asset.size) && asset.size > 0 && asset.size <= 500_000_000)]));
+  return Array.from(releases, ([tag_name, assets]) => ({tag_name, assets: assets.map(({name}) => ({name}))}));
 }
 
-async function fetchAsset(name) {
+async function fetchAsset(name, tag) {
   const filename = process.platform === 'win32'
     ? /^PiWire-\d+\.\d+(?:\.\d+)?-Windows-x64(?:-Setup\.exe|\.msi|\.zip)$/
     : /^PiWire-\d+\.\d+(?:\.\d+)?-Linux-x64\.(?:deb|AppImage|tar\.gz)$/;
-  const asset = release?.assets.find(asset => asset.name === name);
-  if (downloading || !asset || typeof name !== 'string' || !filename.test(name) ||
-      !Number.isInteger(asset.size) || asset.size < 1 || asset.size > 500_000_000) {
+  const asset = releases.get(tag)?.find(asset => asset.name === name);
+  if (downloading || !asset || !filename.test(name)) {
     throw new Error('Invalid release asset');
   }
   downloading = true;
@@ -44,7 +42,7 @@ async function fetchAsset(name) {
   const target = path.join(directory, name);
   const temporary = target + '.' + randomUUID() + '.part';
   try {
-    const response = await net.fetch(github + '/releases/download/' + release.tag_name + '/' + name, {
+    const response = await net.fetch(github + '/releases/download/' + tag + '/' + name, {
       signal: AbortSignal.timeout(300_000),
       cache: 'no-store',
     });
@@ -85,10 +83,5 @@ function showAsset() {
   shell.showItemInFolder(download);
 }
 
-async function openRelease() {
-  if (!release) throw new Error('No release available');
-  await shell.openExternal(github + '/releases/tag/' + release.tag_name);
-}
-
-module.exports = {check, fetchAsset, showAsset, openRelease};
+module.exports = {check, fetchAsset, showAsset};
 

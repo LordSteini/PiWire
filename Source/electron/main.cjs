@@ -174,13 +174,9 @@ case 'preferences': {
   if (data.language) buildMenus();
   return settings;
 }
-case 'checkUpdate': {
-  const settings = preferences();
-  return settings.autoUpdates && !settings.ignoreUpdates ? updates.check() : null;
-}
-case 'downloadUpdate': return updates.fetchAsset(data.asset);
+case 'checkUpdate': return updates.check();
+case 'downloadUpdate': return updates.fetchAsset(data.asset, data.tag);
 case 'showUpdate': return updates.showAsset();
-case 'openRelease': return updates.openRelease();
 
 case 'dirty':
   if (process.platform === 'darwin') win.setDocumentEdited(!!data.dirty);

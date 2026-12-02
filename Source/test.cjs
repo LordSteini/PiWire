@@ -118,4 +118,13 @@ assert.equal(updates.findPackage(release,'linux'),'PiWire-2.3.0-Linux-x64.deb');
 assert.equal(updates.findPackage(release,'linux','appimage'),'PiWire-2.3.0-Linux-x64.AppImage');
 assert.equal(updates.findPackage(release,'mac'),'PiWire-2.3.0-macOS-universal.dmg');
 assert.equal(updates.findPackage({tag_name:'v2.2.0',assets:[{name:'PiWire-2.2.0-Windows-x64.zip'}]},'windows'),'PiWire-2.2.0-Windows-x64.zip');
-console.log('PASS: native installer update selection, AppImage preference and legacy compatibility');
+const macPatch = {tag_name:'v2.3.1', assets:[{name:'PiWire-2.3.1-macOS-universal.dmg'}]};
+const incompatible = {tag_name:'v2.4.0', assets:[{name:'PiWire-2.3.1-macOS-universal.dmg'}]};
+assert.deepEqual(updates.latestCompatibleRelease([release, incompatible, macPatch], 'mac'), {
+  tag_name:'v2.3.1', asset:'PiWire-2.3.1-macOS-universal.dmg',
+});
+assert.deepEqual(updates.latestCompatibleRelease([macPatch, release], 'linux', 'appimage'), {
+  tag_name:'v2.3.0', asset:'PiWire-2.3.0-Linux-x64.AppImage',
+});
+assert.equal(updates.latestCompatibleRelease([macPatch], 'windows'), null);
+console.log('PASS: platform-specific release selection, AppImage preference and legacy installer compatibility');

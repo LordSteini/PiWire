@@ -31,7 +31,7 @@
   </div>
 </header>
 <aside id="partsPane"><div class="section"><span data-i18n="BAUTEILE">BAUTEILE</span> <small id="templateCount"></small></div><input id="search" placeholder="Bauteil suchen …" data-i18n-placeholder="Bauteil suchen" aria-label="Bauteil suchen" data-i18n-label="Bauteil suchen"><button id="symbols" data-i18n="Eigene Symbole …">Eigene Symbole …</button><div id="palette"></div></aside>
-<main><div id="stage"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Schaltplan-Zeichenfläche" data-i18n-label="Schaltplan-Zeichenfläche"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#c5d2d0"/></pattern></defs><rect x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)"/><g id="scene"></g><path id="preview" fill="none" stroke="#008373" stroke-width="2" stroke-dasharray="5 5"/></svg></div><footer><span id="status"></span><span id="dirty"></span></footer></main>
+<main><div id="stage"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Schaltplan-Zeichenfläche" data-i18n-label="Schaltplan-Zeichenfläche"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#c5d2d0"/></pattern></defs><rect id="canvasGrid" x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)"/><g id="scene"></g><path id="preview" fill="none" stroke="#008373" stroke-width="2" stroke-dasharray="5 5"/></svg></div><footer><span id="status"></span><span id="dirty"></span></footer></main>
 <section id="simulationPane" hidden aria-label="Simulation">
   <div class="simulation-heading"><b data-i18n="Simulation">Simulation</b><span id="simulationStatus" role="status" data-i18n="Bereit">Bereit</span></div>
   <div class="row"><button id="simulationStart" class="primary" data-i18n="Starten">Starten</button><button id="simulationStop" data-i18n="Stoppen">Stoppen</button><button id="simulationReset" data-i18n="Zurücksetzen">Zurücksetzen</button></div>
@@ -104,23 +104,68 @@
   </form>
 </dialog>
 <dialog id="settingsDialog" aria-labelledby="settingsHeading">
-  <h2 id="settingsHeading" data-i18n="Einstellungen">Einstellungen</h2>
-  <label><span data-i18n="Sprache">Sprache</span>
-    <select id="languageSetting">
-      <option value="system" data-i18n="Systemsprache">Systemsprache</option>
-      <option value="de">Deutsch</option>
-      <option value="en">English</option>
-    </select>
-  </label>
-  <label class="check-setting"><input type="checkbox" id="updateSetting">
-    <span data-i18n="Beim Start nach Updates suchen">Beim Start nach Updates suchen</span>
-  </label>
-  <p id="updateDisabled" data-i18n="Die Updateprüfung wurde dauerhaft deaktiviert." hidden></p>
-  <p><span data-i18n="Versionsnummer">Version</span> <span id="appVersion"></span></p>
-  <div class="dialog-actions">
-    <button id="restartTour" data-i18n="Einführung starten">Einführung starten</button>
+  <div class="settings-heading">
+    <h2 id="settingsHeading" data-i18n="Einstellungen" tabindex="-1">Einstellungen</h2>
+    <span class="settings-version">PiWire <span id="appVersion"></span></span>
   </div>
-  <button id="closeSettings" class="primary" data-i18n="Schließen">Schließen</button>
+  <div class="settings-content">
+    <section class="settings-group" aria-labelledby="generalSettingsHeading">
+      <h3 id="generalSettingsHeading" data-i18n="Allgemein">Allgemein</h3>
+      <label class="settings-row">
+        <span data-i18n="Sprache">Sprache</span>
+        <select id="languageSetting">
+          <option value="system" data-i18n="Systemsprache">Systemsprache</option>
+          <option value="de">Deutsch</option>
+          <option value="en">English</option>
+        </select>
+      </label>
+    </section>
+    <section class="settings-group" aria-labelledby="canvasSettingsHeading">
+      <h3 id="canvasSettingsHeading" data-i18n="Arbeitsfläche">Arbeitsfläche</h3>
+      <label class="settings-row">
+        <span data-i18n="Zeichenraster anzeigen">Zeichenraster anzeigen</span>
+        <input id="gridSetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
+    </section>
+    <section class="settings-group" aria-labelledby="simulationSettingsHeading">
+      <h3 id="simulationSettingsHeading" data-i18n="Simulation und Python">Simulation und Python</h3>
+      <label class="settings-row">
+        <span data-i18n="Messwerte am Bauteil anzeigen">Messwerte am Bauteil anzeigen</span>
+        <input id="readingsSetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
+      <label class="settings-row">
+        <span data-i18n="Schriftgröße im Python-Editor">Schriftgröße im Python-Editor</span>
+        <select id="pythonFontSetting">
+          <option value="12" data-i18n="Standard">Standard</option>
+          <option value="14" data-i18n="Groß">Groß</option>
+          <option value="16" data-i18n="Sehr groß">Sehr groß</option>
+        </select>
+      </label>
+    </section>
+    <section class="settings-group" aria-labelledby="updateSettingsHeading">
+      <h3 id="updateSettingsHeading">Updates</h3>
+      <label class="settings-row">
+        <span data-i18n="Beim Start nach Updates suchen">Beim Start nach Updates suchen</span>
+        <input id="updateSetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
+      <div class="settings-update">
+        <button id="checkUpdateNow" type="button" data-i18n="Nach neuer Version suchen">Nach neuer Version suchen</button>
+        <p id="manualUpdateStatus" role="status"></p>
+        <button id="manualUpdateDownload" type="button" class="primary" data-i18n="Herunterladen" hidden>Herunterladen</button>
+      </div>
+    </section>
+    <details class="settings-credits">
+      <summary data-i18n="Mitwirkende">Mitwirkende</summary>
+      <dl>
+        <div><dt data-i18n="Projektinhaber">Projektinhaber</dt><dd>LordSteini</dd></div>
+        <div><dt data-i18n="Contributor">Contributor</dt><dd>440ms</dd></div>
+      </dl>
+    </details>
+  </div>
+  <div class="settings-footer">
+    <button id="restartTour" type="button" data-i18n="Einführung starten">Einführung starten</button>
+    <button id="closeSettings" type="button" class="primary" data-i18n="Schließen">Schließen</button>
+  </div>
 </dialog>
 <dialog id="saveAsDialog" aria-labelledby="saveAsHeading">
   <form method="dialog">

@@ -10,9 +10,8 @@ final class ReleaseUpdates {
         configuration.requestCachePolicy = .reloadIgnoringLocalCacheData
         return URLSession(configuration: configuration)
     }()
-    private var release: Release?
+    private var releases: [String: [Release.Asset]] = [:]
     private var download: URL?
-    private var checked = false
     private var downloading = false
 
     struct Release: Decodable {
@@ -23,6 +22,8 @@ final class ReleaseUpdates {
         }
         let tag_name: String
         let assets: [Asset]
+        let draft: Bool
+        let prerelease: Bool
     }
 
     enum UpdateError: Error {
@@ -30,34 +31,36 @@ final class ReleaseUpdates {
     }
 
     @MainActor
-    func check() async throws -> [String: Any] {
-        guard !checked else { throw UpdateError.invalidRelease }
-        checked = true
-        let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases/latest")!
+    func check() async throws -> [[String: Any]] {
+        let url = URL(string: "https://api.github.com/repos/\(Self.repository)/releases?per_page=100")!
         var request = URLRequest(url: url, timeoutInterval: 12)
         request.setValue("application/vnd.github+json", forHTTPHeaderField: "Accept")
         request.setValue("PiWire", forHTTPHeaderField: "User-Agent")
         let (data, response) = try await session.data(for: request)
         guard (response as? HTTPURLResponse)?.statusCode == 200,
               response.url?.host == "api.github.com" else { throw UpdateError.invalidRelease }
-        let result = try JSONDecoder().decode(Release.self, from: data)
-        guard result.tag_name.range(of: #"^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil
-        else { throw UpdateError.invalidRelease }
-        release = result
-        return ["tag_name": result.tag_name, "assets": result.assets.map { ["name": $0.name] }]
+        let result = try JSONDecoder().decode([Release].self, from: data)
+        releases = [:]
+        for release in result where !release.draft && !release.prerelease {
+            guard release.tag_name.range(of: #"^v?[0-9]+\.[0-9]+(?:\.[0-9]+)?$"#, options: .regularExpression) != nil
+            else { continue }
+            releases[release.tag_name] = release.assets.filter { (1...500_000_000).contains($0.size) }
+        }
+        return releases.map { tag, assets in
+            ["tag_name": tag, "assets": assets.map { ["name": $0.name] }]
+        }
     }
 
     @MainActor
-    func fetchAsset(_ name: String) async throws {
-        guard !downloading, let release, let asset = release.assets.first(where: { $0.name == name }),
-              (1...500_000_000).contains(asset.size),
+    func fetchAsset(_ name: String, from tag: String) async throws {
+        guard !downloading, let asset = releases[tag]?.first(where: { $0.name == name }),
               name.range(of: #"^PiWire-[0-9]+\.[0-9]+(?:\.[0-9]+)?-macOS-universal\.(?:dmg|zip)$"#,
                          options: .regularExpression) != nil
         else { throw UpdateError.invalidAsset }
         downloading = true
         defer { downloading = false }
         download = nil
-        let url = URL(string: "https://github.com/\(Self.repository)/releases/download/\(release.tag_name)/\(name)")!
+        let url = URL(string: "https://github.com/\(Self.repository)/releases/download/\(tag)/\(name)")!
         let (temporary, response) = try await session.download(from: url)
         defer { try? FileManager.default.removeItem(at: temporary) }
 
@@ -99,10 +102,4 @@ final class ReleaseUpdates {
         }
     }
 
-    @MainActor
-    func openRelease() throws {
-        guard let release else { throw UpdateError.invalidRelease }
-        let url = URL(string: "https://github.com/\(Self.repository)/releases/tag/\(release.tag_name)")!
-        guard NSWorkspace.shared.open(url) else { throw UpdateError.openingFailed }
-    }
 }

@@ -38,14 +38,47 @@ function findPackage(release, platform, format) {
   return null;
 }
 
+function latestCompatibleRelease(releases, platform, format) {
+  let latest = null;
+  for (const release of releases) {
+    try {
+      const asset = findPackage(release, platform, format);
+      if (asset && (!latest || newerVersion(latest.tag_name, release.tag_name))) {
+        latest = {tag_name: release.tag_name, asset};
+      }
+    } catch { continue; }
+  }
+  return latest;
+}
+
 let preferences;
+let preferenceWrite = Promise.resolve();
+let releaseCheck;
+let manualCheckCount = 0;
+let manualChecking = false;
+let manualStatus = [];
+let manualRelease = null;
 let startupProject = typeof doc === 'undefined' ? null : doc;
+
+function renderManualStatus() {
+  $('manualUpdateStatus').textContent = manualStatus.length ? tr(...manualStatus) : '';
+  $('checkUpdateNow').disabled = manualChecking;
+  $('manualUpdateDownload').hidden = !manualRelease;
+}
+
 function renderSettings() {
   $('languageSetting').value = preferences.language;
   $('updateSetting').checked = preferences.autoUpdates && !preferences.ignoreUpdates;
-  $('updateSetting').disabled = preferences.ignoreUpdates;
-  $('updateDisabled').hidden = !preferences.ignoreUpdates;
+  $('gridSetting').checked = preferences.showGrid !== false;
+  $('readingsSetting').checked = preferences.showSimulationReadings !== false;
+  const fontSize = [12, 14, 16].includes(preferences.pythonEditorSize) ? preferences.pythonEditorSize : 12;
+  $('pythonFontSetting').value = String(fontSize);
   $('appVersion').textContent = preferences.version;
+  $('canvasGrid').toggleAttribute('hidden', !$('gridSetting').checked);
+  document.body.classList.toggle('hide-simulation-readings', !$('readingsSetting').checked);
+  $('simulationPane').style.setProperty('--python-editor-size', fontSize + 'px');
+  $('simulationLineNumbers').scrollTop = $('simulationCode').scrollTop;
+  renderManualStatus();
 }
 
 function applyLanguage() {
@@ -63,18 +96,26 @@ function applyLanguage() {
   if(typeof simulationMode!=='undefined'&&simulationMode){simulationVisuals=null;simulationGPIOState=null;simulationResult({...simulationState,console:''});}
 }
 
-async function setPreferences(changes) {
-  preferences = await native('preferences', changes);
-  return preferences;
+function setPreferences(changes) {
+  const write = preferenceWrite.then(async () => {
+    preferences = await native('preferences', changes);
+    return preferences;
+  });
+  preferenceWrite = write.catch(() => {});
+  return write;
 }
 
 function openSettings() {
   if (!preferences) return;
   renderSettings();
-  $('settingsDialog').showModal();
+  const dialog = $('settingsDialog');
+  if (!dialog.open) {
+    dialog.showModal();
+    $('settingsHeading').focus();
+  }
 }
 
-if (typeof module !== 'undefined') module.exports = {parseVersion, newerVersion, findPackage};
+if (typeof module !== 'undefined') module.exports = {parseVersion, newerVersion, findPackage, latestCompatibleRelease};
 
 if (typeof document !== 'undefined') {
   $('languageSetting').onchange = async () => {
@@ -86,13 +127,26 @@ if (typeof document !== 'undefined') {
       renderSettings();
     }
   };
-  $('updateSetting').onchange = async () => {
-    try {
-      await setPreferences({autoUpdates: $('updateSetting').checked});
-    } catch (error) {
-      toast(error.message);
-    }
-    renderSettings();
+  for (const [id, key] of [['updateSetting', 'autoUpdates'], ['gridSetting', 'showGrid'],
+    ['readingsSetting', 'showSimulationReadings'], ['pythonFontSetting', 'pythonEditorSize']]) {
+    $(id).onchange = async event => {
+      const control = event.currentTarget;
+      const value = control.type === 'checkbox' ? control.checked : Number(control.value);
+      const changes = {[key]: value};
+      if (key === 'autoUpdates' && value) changes.updateFailures = 0;
+      try {
+        await setPreferences(changes);
+      } catch (error) {
+        toast(error.message);
+      }
+      renderSettings();
+    };
+  }
+  $('checkUpdateNow').onclick = checkManually;
+  $('manualUpdateDownload').onclick = () => {
+    if (!manualRelease) return;
+    $('settingsDialog').close();
+    downloadUpdate(manualRelease);
   };
   $('closeSettings').onclick = () => $('settingsDialog').close();
   $('updateDialog').addEventListener('cancel', event => event.preventDefault());
@@ -109,9 +163,10 @@ if (typeof document !== 'undefined') {
   }).catch(() => {});
 }
 
-function updatePrompt(title, details, buttons) {
+function updatePrompt(title, details, buttons, shouldShow = () => true) {
+  if (!shouldShow()) return;
   if (tourPreview) {
-    document.addEventListener('piwire-tour-finished', () => updatePrompt(title, details, buttons), {once:true});
+    document.addEventListener('piwire-tour-finished', () => updatePrompt(title, details, buttons, shouldShow), {once:true});
     return;
   }
   const dialog = $('updateDialog');
@@ -137,7 +192,7 @@ function updatePrompt(title, details, buttons) {
   const other = document.querySelector('dialog[open]');
   if (other) {
     other.addEventListener('close', () => {
-      if (!dialog.open && preferences.autoUpdates && !preferences.ignoreUpdates) dialog.showModal();
+      if (!dialog.open && shouldShow()) dialog.showModal();
     }, {once: true});
   } else {
     dialog.showModal();
@@ -149,19 +204,22 @@ function closeUpdatePrompt() {
 }
 
 async function checkForUpdate() {
-  if (!preferences.autoUpdates || preferences.ignoreUpdates) return;
+  const manualChecks = manualCheckCount;
+  const automaticEnabled = () => preferences.autoUpdates && !preferences.ignoreUpdates;
+  const shouldShow = () => automaticEnabled() && manualChecks === manualCheckCount;
+  if (!automaticEnabled()) return;
   let release, isNew;
   try {
-    release = await native('checkUpdate');
+    release = await requestLatestRelease();
     isNew = release && newerVersion(preferences.version, release.tag_name);
   } catch {
-    if (!preferences.autoUpdates || preferences.ignoreUpdates) return;
+    if (!automaticEnabled()) return;
     const count = Math.min(5, preferences.updateFailures + 1);
     await setPreferences({updateFailures: count});
     if (count === 5) {
       updatePrompt('PiWire konnte nicht nach Updates suchen',
         tr('Die Suche ist bei fünf App-Starts in Folge fehlgeschlagen.'), [
-          ['Für immer ignorieren', async () => {
+          ['Automatische Suche ausschalten', async () => {
             await setPreferences({ignoreUpdates: true});
             closeUpdatePrompt();
           }],
@@ -169,42 +227,70 @@ async function checkForUpdate() {
             await setPreferences({updateFailures: 0});
             closeUpdatePrompt();
           }, true],
-        ]);
+        ], shouldShow);
     }
     return;
   }
   if (preferences.updateFailures) await setPreferences({updateFailures: 0});
-  if (!preferences.autoUpdates || preferences.ignoreUpdates || !isNew) return;
+  if (!shouldShow() || !isNew) return;
   const version = parseVersion(release.tag_name).join('.');
   if (version === preferences.skippedVersion) return;
-  offerUpdate(release, version);
+  offerUpdate(release, version, shouldShow);
 }
 
-function offerUpdate(release, version) {
-  const asset = findPackage(release, preferences.platform, preferences.packageFormat);
-  const details = tr('Installierte Version: {0}', preferences.version);
-  updatePrompt(tr('PiWire {0} ist verfügbar', version),
-    asset ? details : details + ' · ' + tr('Für diese Plattform ist kein passendes Paket hinterlegt.'), [
+function requestLatestRelease() {
+  if (!releaseCheck) {
+    releaseCheck = native('checkUpdate')
+      .then(releases => latestCompatibleRelease(releases, preferences.platform, preferences.packageFormat))
+      .finally(() => { releaseCheck = null; });
+  }
+  return releaseCheck;
+}
+
+async function checkManually() {
+  if (manualChecking) return;
+  manualCheckCount++;
+  manualChecking = true;
+  manualRelease = null;
+  manualStatus = ['Suche nach neuer Version …'];
+  renderManualStatus();
+  try {
+    const release = await requestLatestRelease();
+    if (!release) {
+      manualStatus = ['Keine veröffentlichte Version für diese Plattform gefunden.'];
+    } else if (newerVersion(preferences.version, release.tag_name)) {
+      manualRelease = release;
+      manualStatus = ['PiWire {0} ist verfügbar', parseVersion(release.tag_name).join('.')];
+    } else {
+      manualStatus = ['PiWire ist auf dem neuesten Stand.'];
+    }
+  } catch {
+    manualStatus = ['Die Suche ist fehlgeschlagen. Versuche es erneut.'];
+  } finally {
+    manualChecking = false;
+    renderManualStatus();
+  }
+}
+
+function offerUpdate(release, version, shouldShow) {
+  updatePrompt(tr('PiWire {0} ist verfügbar', version), tr('Installierte Version: {0}', preferences.version), [
       ['Version überspringen', async () => {
         await setPreferences({skippedVersion: version});
         closeUpdatePrompt();
       }],
-      asset ? ['Herunterladen', () => downloadUpdate(asset), true] :
-        ['GitHub-Release öffnen', async () => {
-          await native('openRelease');
-          closeUpdatePrompt();
-        }, true],
-    ]);
+      ['Herunterladen', () => downloadUpdate(release), true],
+    ], shouldShow);
 }
 
-async function downloadUpdate(asset) {
+async function downloadUpdate(release) {
+  const {tag_name: tag, asset} = release;
   updatePrompt('Update wird heruntergeladen …', asset, []);
   try {
-    await native('downloadUpdate', {asset});
+    await native('downloadUpdate', {tag, asset});
   } catch {
     updatePrompt('Download fehlgeschlagen.', asset, [
       ['Abbrechen', closeUpdatePrompt],
-      ['Erneut versuchen', () => downloadUpdate(asset), true],
+      ['Erneut versuchen', () => downloadUpdate(release), true],
     ]);
     return;
   }

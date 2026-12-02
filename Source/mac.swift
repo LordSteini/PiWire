@@ -33,7 +33,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     func applicationDidFinishLaunching(_ notification: Notification) {
         let localBuild = Bundle.main.object(forInfoDictionaryKey: "PiWireLocalBuild") as? Bool == true
         defaults.register(defaults: ["language": "system", "autoUpdates": !localBuild, "ignoreUpdates": false,
-                                     "updateFailures": 0, "skippedVersion": ""])
+                                     "updateFailures": 0, "skippedVersion": "", "showGrid": true,
+                                     "showSimulationReadings": true, "pythonEditorSize": 12])
         NSApp.setActivationPolicy(.regular)
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "bridge")
@@ -158,8 +159,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         if let value = changes["language"] as? String, ["system", "de", "en"].contains(value) {
             defaults.set(value, forKey: "language")
         }
-        if let value = changes["autoUpdates"] as? Bool, !defaults.bool(forKey: "ignoreUpdates") {
+        if let value = changes["autoUpdates"] as? Bool {
             defaults.set(value, forKey: "autoUpdates")
+            if value { defaults.set(false, forKey: "ignoreUpdates") }
         }
         if changes["ignoreUpdates"] as? Bool == true {
             defaults.set(true, forKey: "ignoreUpdates")
@@ -171,8 +173,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         if let value = changes["skippedVersion"] as? String, value.count <= 32 {
             defaults.set(value, forKey: "skippedVersion")
         }
-        for key in ["partsHidden", "inspectorHidden", "tourSeen"] {
+        for key in ["partsHidden", "inspectorHidden", "tourSeen", "showGrid", "showSimulationReadings"] {
             if let value = changes[key] as? Bool { defaults.set(value, forKey: key) }
+        }
+        if let size = changes["pythonEditorSize"] as? Int, [12, 14, 16].contains(size) {
+            defaults.set(size, forKey: "pythonEditorSize")
         }
         if language != previousLanguage { buildMenus() }
         return [
@@ -183,6 +188,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             "partsHidden": defaults.bool(forKey: "partsHidden"),
             "inspectorHidden": defaults.bool(forKey: "inspectorHidden"),
             "tourSeen": defaults.bool(forKey: "tourSeen"),
+            "showGrid": defaults.bool(forKey: "showGrid"),
+            "showSimulationReadings": defaults.bool(forKey: "showSimulationReadings"),
+            "pythonEditorSize": defaults.integer(forKey: "pythonEditorSize"),
             "updateFailures": defaults.integer(forKey: "updateFailures"),
             "skippedVersion": defaults.string(forKey: "skippedVersion") ?? "",
             "version": Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "",
@@ -247,19 +255,12 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         case "preferences":
             reply(id, preferences(data))
         case "checkUpdate":
-            guard defaults.bool(forKey: "autoUpdates"), !defaults.bool(forKey: "ignoreUpdates") else {
-                reply(id)
-                return
-            }
             reply(id, try await updates.check())
         case "downloadUpdate":
-            try await updates.fetchAsset(data["asset"] as? String ?? "")
+            try await updates.fetchAsset(data["asset"] as? String ?? "", from: data["tag"] as? String ?? "")
             reply(id, true)
         case "showUpdate":
             try updates.showAsset()
-            reply(id, true)
-        case "openRelease":
-            try updates.openRelease()
             reply(id, true)
         case "dirty":
             window.isDocumentEdited = data["dirty"] as? Bool ?? false

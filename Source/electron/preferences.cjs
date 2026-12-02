@@ -8,6 +8,9 @@ const defaults = {
   ignoreUpdates: false,
   updateFailures: 0,
   skippedVersion: '',
+  showGrid: true,
+  showSimulationReadings: true,
+  pythonEditorSize: 12,
 };
 
 function readPreferences() {
@@ -26,8 +29,9 @@ function preferencesPath() {
 function preferences(changes = {}) {
   const settings = readPreferences();
   if (['system', 'de', 'en'].includes(changes.language)) settings.language = changes.language;
-  if (typeof changes.autoUpdates === 'boolean' && !settings.ignoreUpdates) {
+  if (typeof changes.autoUpdates === 'boolean') {
     settings.autoUpdates = changes.autoUpdates;
+    if (changes.autoUpdates) settings.ignoreUpdates = false;
   }
   if (changes.ignoreUpdates === true) {
     settings.ignoreUpdates = true;
@@ -39,9 +43,10 @@ function preferences(changes = {}) {
   if (typeof changes.skippedVersion === 'string' && changes.skippedVersion.length <= 32) {
     settings.skippedVersion = changes.skippedVersion;
   }
-  for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen']) {
+  for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen', 'showGrid', 'showSimulationReadings']) {
     if (typeof changes[key] === 'boolean') settings[key] = changes[key];
   }
+  if ([12, 14, 16].includes(changes.pythonEditorSize)) settings.pythonEditorSize = changes.pythonEditorSize;
   if (Object.keys(changes).length) {
     const destination = preferencesPath();
     fs.mkdirSync(path.dirname(destination), {recursive: true});
