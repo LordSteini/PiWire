@@ -1,20 +1,20 @@
-# PiWire 2.3.0
+# PiWire
 
 PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
 
-[Download the latest release](https://github.com/LordSteini/PiWire/releases/latest) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.3.0.md)
+[Releases](https://github.com/LordSteini/PiWire/releases) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.3.0.md)
 
 ![PiWire editor on macOS showing the traffic-light schematic with a selected wire](docs/screenshots/02-traffic-light-editor.webp)
 
 ## Install
 
-| Platform | PiWire 2.3.0 package | How to start |
+| Platform | Package | How to start |
 | --- | --- | --- |
-| macOS 13+ on Apple Silicon or Intel | [Universal DMG](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
-| Windows 10/11 x64 | [Installer EXE](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Windows-x64-Setup.exe) | Run the installer; use PiWire from the Start menu. |
-| Linux desktop x86-64 (glibc 2.35+) | [DEB](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.deb) · [AppImage](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.AppImage) | Install the DEB using your software manager, or mark the AppImage executable and open it. |
+| macOS 13+ on Apple Silicon or Intel | [Universal DMG 2.3.1](https://github.com/LordSteini/PiWire/releases/download/v2.3.1/PiWire-2.3.1-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
+| Windows 10/11 x64 | [Installer EXE 2.3.0](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Windows-x64-Setup.exe) | Run the installer; use PiWire from the Start menu. |
+| Linux desktop x86-64 (glibc 2.35+) | [DEB 2.3.0](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.deb) · [AppImage 2.3.0](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/PiWire-2.3.0-Linux-x64.AppImage) | Install the DEB using your software manager, or mark the AppImage executable and open it. |
 
-[SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
+[macOS 2.3.1 SHA-256 checksum](https://github.com/LordSteini/PiWire/releases/download/v2.3.1/SHA256SUMS.txt) · [2.3.0 SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.3.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
 
 ## First schematic
 

@@ -175,16 +175,18 @@ jobs:
       - run: python3 Source/package.py mac release-assets
       - name: Verify the finished DMG
         run: |
-          hdiutil verify release-assets/PiWire-2.3.0-macOS-universal.dmg
+          version=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Source/Info.plist)
+          image="release-assets/PiWire-$version-macOS-universal.dmg"
+          hdiutil verify "$image"
           mkdir -p "$RUNNER_TEMP/PiWire DMG"
-          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/PiWire DMG" release-assets/PiWire-2.3.0-macOS-universal.dmg
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/PiWire DMG" "$image"
           python3 Source/simulation/check_bundle.py "$RUNNER_TEMP/PiWire DMG/PiWire.app"
           test -L "$RUNNER_TEMP/PiWire DMG/Applications"
           codesign --verify --deep --strict "$RUNNER_TEMP/PiWire DMG/PiWire.app"
           hdiutil detach "$RUNNER_TEMP/PiWire DMG"
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-2.3.0-macOS-installer
+          name: PiWire-macOS-installer
           path: release-assets/*
   release-candidate:
     needs: [windows-installer, linux-installers, mac-dmg]
@@ -192,14 +194,14 @@ jobs:
     steps:
       - uses: actions/download-artifact@v4
         with:
-          pattern: PiWire-2.3.0-*-installer*
+          pattern: PiWire-*-installer*
           merge-multiple: true
           path: release-assets
       - name: Generate checksums
         run: cd release-assets && sha256sum PiWire-* > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-2.3.0-release-candidate
+          name: PiWire-release-candidate
           path: release-assets/*
   prepare-draft:
     needs: release-candidate
@@ -211,7 +213,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: PiWire-2.3.0-release-candidate
+          name: PiWire-release-candidate
           path: release-assets
       - name: Prepare a reviewable draft without publishing
         env:
@@ -220,6 +222,10 @@ jobs:
           CANDIDATE_BRANCH: ${{ github.event.pull_request.head.ref }}
         run: |
           set -euo pipefail
+          if [ ! -f release-assets/PiWire-2.3.0-macOS-universal.dmg ]; then
+            echo "The 2.3.0 draft requires matching packages for every platform."
+            exit 0
+          fi
           current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$CANDIDATE_BRANCH" --jq '.object.sha')
           if [ "$current" != "$CANDIDATE_SHA" ]; then
             echo "A newer candidate exists; leaving the draft unchanged."
