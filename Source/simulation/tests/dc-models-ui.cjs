@@ -27,6 +27,6 @@ module.exports=async function checkDCModels(page,directory){
   await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
   await page.evaluate(()=>{preferences.language='en';applyLanguage();selected=doc.parts.find(p=>p.kind==='mosfet')?.id||doc.parts.find(p=>p.kind==='npn').id;inspect();});
   assert((await page.locator('#componentParameters').textContent()).includes('DC current gain'));
-  await page.evaluate(()=>{preferences.language='de';applyLanguage();});
+  await page.evaluate(()=>{preferences.language='de';applyLanguage();showProject(C.transistorExample());});
   console.log('PASS: generic transistor example, per-terminal current display, inspector wiper control and LED response, German/English');
 };

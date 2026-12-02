@@ -219,7 +219,7 @@ class Circuit:
             primary=main[0]
             currents=[self.values[probe+'#branch'] if probe else -self.values[probes[0][0]+'#branch'] for probe,node in probes]
             voltage=self.voltage(a)-self.voltage(b);current=currents[primary]
-            power=sum(self.voltage(node)*amp for (_,node),amp in zip(probes,currents))
+            power=sum(self.voltage(node)*amp for (_,node),amp in zip(probes,currents)) if part['model'] in dc_models.SPECS else voltage*current
             measurement={'id':part['id'],'model':part['model'],'voltage':voltage,'current':current,'power':power}
             if part['model'] in dc_models.SPECS:
                 labels={'pot':['1','2','W'],'npn':['B','C','E'],'pnp':['B','C','E'],'mosfet':['G','D','S'],'pmosfet':['G','D','S'],'njfet':['G','D','S'],'pjfet':['G','D','S'],'bridge':['AC1','AC2','+','−']}.get(part['model'],['+','−'] if part['model']=='currentSource' else ['A','K'] if part['model'] in ('zener','schottky') else ['1','2'])

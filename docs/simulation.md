@@ -17,7 +17,7 @@ A ground symbol is optional for isolated circuits. Each electrically disconnecte
 
 ## Model completeness and errors
 
-The coverage indicator counts components with an assigned model. **Any drawing-only component blocks calculation**, including a disconnected unsupported component. The desktop identifies it and disables Run; MCP rejects the start request. PiWire does not silently omit a transistor, capacitor or other unsupported element and then present a partial circuit's values.
+The coverage indicator counts components with an assigned model. **Any drawing-only component blocks calculation**, including a disconnected unsupported component. The desktop identifies it and disables Run; MCP rejects the start request. PiWire does not silently omit a capacitor, relay or other unsupported element and then present a partial circuit's values.
 
 Directly shorted battery/supply terminals also block calculation. Unconnected terminals are reported, but deliberately open connections remain allowed. A circuit without a source reports that its readings will be zero. Electrical values are validated before ngspice is launched, with the affected component identified in the error.
 

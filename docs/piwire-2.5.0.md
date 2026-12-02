@@ -6,7 +6,7 @@ New templates cover passive variants, additional semiconductors, sources, contac
 
 Existing template terminal keys and positions are preserved. A powered op amp is a separate template, leaving existing three-pin op amps unchanged. Properties survive project save/load, duplication, undo/redo and MCP edits. New template kinds require PiWire 2.5.0 or later.
 
-**Catalog and simulation hardening milestones.** The 62 new templates are drawing-only. The fourteen existing built-in DC models remain supported; the lamp adds a fifteenth model. Its rated power is electrically effective; other extra drawing parameters are still stored-only. Exact individual IEC symbol references remain unverified. Functional module connections are not physical package pin numbering.
+**Catalog, simulation hardening and additional DC model milestones.** The fourteen existing built-in DC models remain supported; the lamp and fifteen additional templates bring coverage to thirty. Active model parameters affect the electrical calculation; other extra drawing parameters remain stored-only. Exact individual IEC symbol references remain unverified. Functional module connections are not physical package pin numbering.
 
 The release includes editor/catalog tests, a legacy terminal compatibility fixture and expanded packaged-editor checks for category/search behavior, parameter editing and both languages.
 
