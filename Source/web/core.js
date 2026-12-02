@@ -441,19 +441,56 @@ function visiblePaths(routes) {
 }
 
 const path=pts=>pts.map((p,i)=>`${i?'L':'M'}${p.x} ${p.y}`).join('');
-function drawPart(p, {printing=false, selected=false} = {}) {
+
+const rgb = hex => [1, 3, 5].map(offset => parseInt(hex.slice(offset, offset + 2), 16));
+function luminance(channels) {
+  const [red, green, blue] = channels.map(value => {
+    const channel = value / 255;
+    return channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4;
+  });
+  return red * 0.2126 + green * 0.7152 + blue * 0.0722;
+}
+
+function darkCanvasColors(background) {
+  const minimum = (luminance(rgb(background)) + 0.05) * 4.5 - 0.05;
+  const cache = new Map();
+  return color => {
+    if (cache.has(color)) return cache.get(color);
+    const original = rgb(color);
+    let result = color;
+    if (luminance(original) < minimum) {
+      // Mix toward white only as far as necessary for readable strokes and labels.
+      const mix = amount => original.map(value => Math.round(value + (255 - value) * amount / 255));
+      let low = 0, high = 255;
+      while (low < high) {
+        const mid = Math.floor((low + high) / 2);
+        if (luminance(mix(mid)) >= minimum) high = mid;
+        else low = mid + 1;
+      }
+      result = '#' + mix(high).map(value => value.toString(16).padStart(2, '0')).join('');
+    }
+    if (cache.size >= 4096) cache.clear();
+    cache.set(color, result);
+    return result;
+  };
+}
+
+function drawPart(p, {printing=false, selected=false, palette, displayColor} = {}) {
   const o = partOrigin(p), r = rect(p);
-  const color = printing ? '#000' : p.kind === 'led' ? p.color ?? '#bd2c43' : '#172a32';
+  const led = p.color ?? '#bd2c43';
+  const color = printing ? '#000' : p.kind === 'led' ? displayColor?.(led) ?? led : palette?.ink ?? '#172a32';
+  const accent = palette?.accent ?? '#008373';
+  const paper = palette?.part ?? 'white';
   let out = `<g data-part="${esc(p.id)}" class="part" transform="translate(${o.x} ${o.y})" color="${esc(color)}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">`;
   if (!printing && p.kind === 'junction') {
-    out += `<circle r="10" fill="transparent" stroke="${selected?'#008373':'none'}" stroke-dasharray="3 2"/>`;
+    out += `<circle r="10" fill="transparent" stroke="${selected ? accent : 'none'}" stroke-dasharray="3 2"/>`;
   } else if (!printing) {
-    out += `<rect x="${r.x-o.x-10}" y="${r.y-o.y-10}" width="${r.w+20}" height="${r.h+20}" rx="5" fill="${selected?'#e1f3ed':'transparent'}" stroke="${selected?'#008373':'none'}" stroke-dasharray="4 3"/>`;
+    out += `<rect x="${r.x-o.x-10}" y="${r.y-o.y-10}" width="${r.w+20}" height="${r.h+20}" rx="5" fill="${selected ? palette?.selected ?? '#e1f3ed' : 'transparent'}" stroke="${selected ? accent : 'none'}" stroke-dasharray="4 3"/>`;
   }
 
   if (p.kind === 'pi') {
     const h = piHeight(p);
-    out += `<rect x="-80" y="${-h/2}" width="160" height="${h}" fill="white"/>` + txt('GPIO',-24,-h/2+25,'middle',15);
+    out += `<rect x="-80" y="${-h/2}" width="160" height="${h}" fill="${paper}"/>` + txt('GPIO',-24,-h/2+25,'middle',15);
     if (!p.hideName) out += txt(p.name,0,-h/2-8,'middle',15);
     for (const pin of localPorts(p)) {
       out += `<path d="M-70 ${pin.y-13}H38L58 ${pin.y}L38 ${pin.y+13}H-70Z"/>` +
@@ -466,7 +503,7 @@ function drawPart(p, {printing=false, selected=false} = {}) {
       out += p.symbol.shapes.map(shapeMarkup).join('');
     } else if (moduleKind(p.kind)) {
       const h = Math.max(60, Math.ceil(p.pins.length/2)*25+20);
-      out += `<rect x="-40" y="${-h/2}" width="80" height="${h}" fill="white"/>`;
+      out += `<rect x="-40" y="${-h/2}" width="80" height="${h}" fill="${paper}"/>`;
       for (const pin of localPorts(p)) {
         out += line(pin.x,pin.y,pin.x<0?-40:40,pin.y) + txt(pin.label,pin.x<0?-35:35,pin.y-4,pin.x<0?'start':'end',10);
       }
@@ -493,19 +530,21 @@ function drawPart(p, {printing=false, selected=false} = {}) {
     }
   }
   if (!printing) for (const pin of ports(p)) {
-    out += `<circle data-pin="${esc(pin.key)}" data-owner="${esc(p.id)}" cx="${pin.x-o.x}" cy="${pin.y-o.y}" r="5" fill="white" stroke="#008373" stroke-width="2"><title>${esc(pin.detail ? pin.label+' · '+pin.detail : pin.label)}</title></circle>`;
+    out += `<circle data-pin="${esc(pin.key)}" data-owner="${esc(p.id)}" cx="${pin.x-o.x}" cy="${pin.y-o.y}" r="5" fill="${paper}" stroke="${accent}" stroke-width="2"><title>${esc(pin.detail ? pin.label+' · '+pin.detail : pin.label)}</title></circle>`;
   }
   return out+'</g>';
 }
 function bounds(d,routes=[]){let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;function add(a,b){x=Math.min(x,a);y=Math.min(y,b);X=Math.max(X,a);Y=Math.max(Y,b)}for(let p of d.parts){let r=rect(p);add(r.x-130,r.y-75);add(r.x+r.w+170,r.y+r.h+75)}for(let r of routes)for(let p of r)add(p.x,p.y);return isFinite(x)?{x:x-20,y:y-20,w:X-x+40,h:Y-y+40}:{x:0,y:0,w:900,h:650};}
 function svg(d, opts = {}) {
   const printing = !!opts.printing;
+  const palette = printing ? null : opts.palette;
+  const displayColor = palette?.displayColor;
   const paths = opts.routes ?? routes(d);
   const visible = visiblePaths(paths);
   const boundsOfDrawing = bounds(d, paths);
   let content = d.wires.map((wire, index) => {
     const active = !printing && opts.selected === wire.id;
-    const color = printing ? '#000' : esc(wire.color);
+    const color = printing ? '#000' : esc(displayColor?.(wire.color) ?? wire.color);
     const width = active ? 3.2 : 1.6;
     return `<path d="${visible[index]}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"${printing ? '' : ' pointer-events="none"'}/>`;
   }).join('');
@@ -513,7 +552,7 @@ function svg(d, opts = {}) {
     content += paths.map((points, wireIndex) => points.slice(1).map((p, index) =>
       samePoint(p, points[index]) ? '' : `<path class="wire-hit" data-wire="${esc(d.wires[wireIndex].id)}" data-segment="${index}" data-axis="${points[index].x === p.x ? 'x' : 'y'}" d="${path([points[index], p])}" vector-effect="non-scaling-stroke"/>`).join('')).join('');
   }
-  content += d.parts.map(p => drawPart(p, {printing, selected: opts.selected === p.id})).join('');
+  content += d.parts.map(p => drawPart(p, {printing, selected: opts.selected === p.id, palette, displayColor})).join('');
   const links = new Map();
   for (const wire of d.wires) for (const terminal of [wire.a, wire.b]) {
     const key = terminal.part + ':' + terminal.pin;
@@ -521,7 +560,7 @@ function svg(d, opts = {}) {
   }
   for (const {terminal, count} of links.values()) {
     const p = endpoint(d, terminal);
-    if (p && count > 1) content += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="#000" pointer-events="none"/>`;
+    if (p && count > 1) content += `<circle cx="${p.x}" cy="${p.y}" r="3.5" fill="${palette?.ink ?? '#000'}" pointer-events="none"/>`;
   }
   if (!printing && opts.selected) {
     const points = paths[d.wires.findIndex(wire => wire.id === opts.selected)] ?? [];
@@ -591,6 +630,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 

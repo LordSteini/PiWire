@@ -8,6 +8,7 @@ const defaults = {
   ignoreUpdates: false,
   updateFailures: 0,
   skippedVersion: '',
+  appearance: 'light',
   showGrid: true,
   showSimulationReadings: true,
   pythonEditorSize: 12,
@@ -45,6 +46,11 @@ function preferences(changes = {}) {
   }
   for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen', 'showGrid', 'showSimulationReadings']) {
     if (typeof changes[key] === 'boolean') settings[key] = changes[key];
+  }
+  if (['light', 'dark'].includes(changes.appearance)) settings.appearance = changes.appearance;
+  if (['dots', 'tiles', 'none'].includes(changes.gridStyle)) {
+    settings.gridStyle = changes.gridStyle;
+    settings.showGrid = changes.gridStyle !== 'none';
   }
   if ([12, 14, 16].includes(changes.pythonEditorSize)) settings.pythonEditorSize = changes.pythonEditorSize;
   if (Object.keys(changes).length) {

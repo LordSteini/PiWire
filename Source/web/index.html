@@ -31,7 +31,20 @@
   </div>
 </header>
 <aside id="partsPane"><div class="section"><span data-i18n="BAUTEILE">BAUTEILE</span> <small id="templateCount"></small></div><input id="search" placeholder="Bauteil suchen …" data-i18n-placeholder="Bauteil suchen" aria-label="Bauteil suchen" data-i18n-label="Bauteil suchen"><button id="symbols" data-i18n="Eigene Symbole …">Eigene Symbole …</button><div id="palette"></div></aside>
-<main><div id="stage"><svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Schaltplan-Zeichenfläche" data-i18n-label="Schaltplan-Zeichenfläche"><defs><pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="1" cy="1" r=".8" fill="#c5d2d0"/></pattern></defs><rect id="canvasGrid" x="-20000" y="-20000" width="40000" height="40000" fill="url(#grid)"/><g id="scene"></g><path id="preview" fill="none" stroke="#008373" stroke-width="2" stroke-dasharray="5 5"/></svg></div><footer><span id="status"></span><span id="dirty"></span></footer></main>
+<main>
+  <div id="stage">
+    <svg id="canvas" xmlns="http://www.w3.org/2000/svg" tabindex="0" aria-label="Schaltplan-Zeichenfläche" data-i18n-label="Schaltplan-Zeichenfläche">
+      <defs>
+        <pattern id="gridDots" x="-10" y="-10" width="20" height="20" patternUnits="userSpaceOnUse"><circle cx="10" cy="10" r=".9"/></pattern>
+        <pattern id="gridTiles" width="20" height="20" patternUnits="userSpaceOnUse"><path d="M0 0H20V20H0Z" fill="none" stroke-width="1.1"/></pattern>
+      </defs>
+      <rect id="canvasGrid" x="-20000" y="-20000" width="40000" height="40000" fill="url(#gridDots)"/>
+      <g id="scene"></g>
+      <path id="preview" fill="none" stroke-width="2" stroke-dasharray="5 5"/>
+    </svg>
+  </div>
+  <footer><span id="status"></span><span id="dirty"></span></footer>
+</main>
 <section id="simulationPane" hidden aria-label="Simulation">
   <div class="simulation-heading"><b data-i18n="Simulation">Simulation</b><span id="simulationStatus" role="status" data-i18n="Bereit">Bereit</span></div>
   <div class="row"><button id="simulationStart" class="primary" data-i18n="Starten">Starten</button><button id="simulationStop" data-i18n="Stoppen">Stoppen</button><button id="simulationReset" data-i18n="Zurücksetzen">Zurücksetzen</button></div>
@@ -119,13 +132,24 @@
           <option value="en">English</option>
         </select>
       </label>
+      <div class="settings-row">
+        <span id="appearanceLabel" data-i18n="Erscheinungsbild">Erscheinungsbild</span>
+        <div class="settings-segments" role="group" aria-labelledby="appearanceLabel">
+          <label><input type="radio" name="appearance" value="light" checked><span data-i18n="Hell">Hell</span></label>
+          <label><input type="radio" name="appearance" value="dark"><span data-i18n="Dunkel">Dunkel</span></label>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="canvasSettingsHeading">
       <h3 id="canvasSettingsHeading" data-i18n="Arbeitsfläche">Arbeitsfläche</h3>
-      <label class="settings-row">
-        <span data-i18n="Zeichenraster anzeigen">Zeichenraster anzeigen</span>
-        <input id="gridSetting" class="settings-switch" type="checkbox" role="switch">
-      </label>
+      <div class="settings-row">
+        <span id="gridStyleLabel" data-i18n="Zeichenraster">Zeichenraster</span>
+        <div class="settings-segments" role="group" aria-labelledby="gridStyleLabel">
+          <label><input type="radio" name="gridStyle" value="dots" checked><span data-i18n="Punkte">Punkte</span></label>
+          <label><input type="radio" name="gridStyle" value="tiles"><span data-i18n="Kacheln">Kacheln</span></label>
+          <label><input type="radio" name="gridStyle" value="none"><span data-i18n="Ohne">Ohne</span></label>
+        </div>
+      </div>
     </section>
     <section class="settings-group" aria-labelledby="simulationSettingsHeading">
       <h3 id="simulationSettingsHeading" data-i18n="Simulation und Python">Simulation und Python</h3>
@@ -214,9 +238,9 @@
       <button id="undoSymbol" data-i18n="Rückgängig">Rückgängig</button>
     </div>
     <svg id="symbolCanvas" viewBox="-110 -110 220 220" data-i18n-label="Symbol-Zeichenfläche">
-      <defs><pattern id="symbolGrid" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".7" fill="#acc4bc"/></pattern></defs>
-      <rect x="-100" y="-100" width="200" height="200" fill="url(#symbolGrid)" stroke="#dde5e3"/>
-      <g id="symbolDrawing" fill="none" stroke="#172a32" stroke-width="1.6" stroke-linecap="round"/>
+      <defs><pattern id="symbolGrid" width="10" height="10" patternUnits="userSpaceOnUse"><circle cx="0" cy="0" r=".7"/></pattern></defs>
+      <rect x="-100" y="-100" width="200" height="200" fill="url(#symbolGrid)"/>
+      <g id="symbolDrawing" fill="none" stroke-width="1.6" stroke-linecap="round"/>
     </svg>
   </div>
   <p id="symbolFeedback" role="status"></p>

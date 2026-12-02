@@ -69,12 +69,18 @@ function renderManualStatus() {
 function renderSettings() {
   $('languageSetting').value = preferences.language;
   $('updateSetting').checked = preferences.autoUpdates && !preferences.ignoreUpdates;
-  $('gridSetting').checked = preferences.showGrid !== false;
+  const gridStyle = ['dots', 'tiles', 'none'].includes(preferences.gridStyle)
+    ? preferences.gridStyle : preferences.showGrid === false ? 'none' : 'dots';
+  const appearance = preferences.appearance === 'dark' ? 'dark' : 'light';
+  document.querySelector(`input[name="gridStyle"][value="${gridStyle}"]`).checked = true;
+  document.querySelector(`input[name="appearance"][value="${appearance}"]`).checked = true;
   $('readingsSetting').checked = preferences.showSimulationReadings !== false;
   const fontSize = [12, 14, 16].includes(preferences.pythonEditorSize) ? preferences.pythonEditorSize : 12;
   $('pythonFontSetting').value = String(fontSize);
   $('appVersion').textContent = preferences.version;
-  $('canvasGrid').toggleAttribute('hidden', !$('gridSetting').checked);
+  $('canvasGrid').toggleAttribute('hidden', gridStyle === 'none');
+  $('canvasGrid').setAttribute('fill', gridStyle === 'tiles' ? 'url(#gridTiles)' : 'url(#gridDots)');
+  setEditorAppearance(appearance);
   document.body.classList.toggle('hide-simulation-readings', !$('readingsSetting').checked);
   $('simulationPane').style.setProperty('--python-editor-size', fontSize + 'px');
   $('simulationLineNumbers').scrollTop = $('simulationCode').scrollTop;
@@ -127,7 +133,17 @@ if (typeof document !== 'undefined') {
       renderSettings();
     }
   };
-  for (const [id, key] of [['updateSetting', 'autoUpdates'], ['gridSetting', 'showGrid'],
+  for (const control of document.querySelectorAll('#settingsDialog input[type="radio"]')) {
+    control.onchange = async () => {
+      try {
+        await setPreferences({[control.name]: control.value});
+      } catch (error) {
+        toast(error.message);
+      }
+      renderSettings();
+    };
+  }
+  for (const [id, key] of [['updateSetting', 'autoUpdates'],
     ['readingsSetting', 'showSimulationReadings'], ['pythonFontSetting', 'pythonEditorSize']]) {
     $(id).onchange = async event => {
       const control = event.currentTarget;

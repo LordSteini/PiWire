@@ -33,9 +33,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     func applicationDidFinishLaunching(_ notification: Notification) {
         let localBuild = Bundle.main.object(forInfoDictionaryKey: "PiWireLocalBuild") as? Bool == true
         defaults.register(defaults: ["language": "system", "autoUpdates": !localBuild, "ignoreUpdates": false,
-                                     "updateFailures": 0, "skippedVersion": "", "showGrid": true,
+                                     "updateFailures": 0, "skippedVersion": "", "showGrid": true, "appearance": "light",
                                      "showSimulationReadings": true, "pythonEditorSize": 12])
         NSApp.setActivationPolicy(.regular)
+        applyAppearance()
         let configuration = WKWebViewConfiguration()
         configuration.userContentController.add(self, name: "bridge")
         web = WKWebView(frame: .zero, configuration: configuration)
@@ -46,7 +47,6 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         window.minSize = NSSize(width: 1080, height: 680)
         window.contentView = web
         window.delegate = self
-        window.appearance = NSAppearance(named: .aqua)
         window.center()
 
         let url = Bundle.main.resourceURL!.appendingPathComponent("web/index.html")
@@ -154,6 +154,10 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
     @objc private func quit() { NSApp.terminate(nil) }
 
+    private func applyAppearance() {
+        NSApp.appearance = NSAppearance(named: defaults.string(forKey: "appearance") == "dark" ? .darkAqua : .aqua)
+    }
+
     private func preferences(_ changes: [String: Any]) -> [String: Any] {
         let previousLanguage = language
         if let value = changes["language"] as? String, ["system", "de", "en"].contains(value) {
@@ -176,6 +180,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         for key in ["partsHidden", "inspectorHidden", "tourSeen", "showGrid", "showSimulationReadings"] {
             if let value = changes[key] as? Bool { defaults.set(value, forKey: key) }
         }
+        if let appearance = changes["appearance"] as? String, ["light", "dark"].contains(appearance) {
+            defaults.set(appearance, forKey: "appearance")
+            applyAppearance()
+        }
+        if let gridStyle = changes["gridStyle"] as? String, ["dots", "tiles", "none"].contains(gridStyle) {
+            defaults.set(gridStyle, forKey: "gridStyle")
+            defaults.set(gridStyle != "none", forKey: "showGrid")
+        }
         if let size = changes["pythonEditorSize"] as? Int, [12, 14, 16].contains(size) {
             defaults.set(size, forKey: "pythonEditorSize")
         }
@@ -189,6 +201,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             "inspectorHidden": defaults.bool(forKey: "inspectorHidden"),
             "tourSeen": defaults.bool(forKey: "tourSeen"),
             "showGrid": defaults.bool(forKey: "showGrid"),
+            "gridStyle": defaults.string(forKey: "gridStyle") ?? (defaults.bool(forKey: "showGrid") ? "dots" : "none"),
+            "appearance": defaults.string(forKey: "appearance") ?? "light",
             "showSimulationReadings": defaults.bool(forKey: "showSimulationReadings"),
             "pythonEditorSize": defaults.integer(forKey: "pythonEditorSize"),
             "updateFailures": defaults.integer(forKey: "updateFailures"),

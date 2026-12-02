@@ -22,7 +22,7 @@ function selectSymbol(index = -1) {
 function drawSymbol(preview) {
   const pins = symbolDraft.pins.map(pin => {
     const x = pin.x, y = pin.y;
-    return `<path d="M${x} ${y}l${pin.dx*7} ${pin.dy*7}" stroke="#087f70"/><circle cx="${x}" cy="${y}" r="2.5" fill="white" stroke="#087f70"><title>${C.esc(pin.label)}</title></circle>`;
+    return `<path d="M${x} ${y}l${pin.dx*7} ${pin.dy*7}" class="symbol-pin-line"/><circle cx="${x}" cy="${y}" r="2.5" class="symbol-pin"><title>${C.esc(pin.label)}</title></circle>`;
   });
   const shapes = symbolDraft.shapes.map(C.shapeMarkup);
   if (preview) shapes.push(C.shapeMarkup(preview));

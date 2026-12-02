@@ -1,4 +1,4 @@
-const {app,BrowserWindow,ipcMain,dialog,Menu,clipboard}=require('electron');const fs=require('node:fs/promises'),path=require('node:path');let win,file=null,pendingFile=null,allowClose=false;
+const {app,BrowserWindow,ipcMain,dialog,Menu,clipboard,nativeTheme}=require('electron');const fs=require('node:fs/promises'),path=require('node:path');let win,file=null,pendingFile=null,allowClose=false;
 const updates = require('./updates.cjs');
 const simulation = new (require('./simulation.cjs').SimulationHost)();
 const {preferences} = require('./preferences.cjs');
@@ -79,6 +79,7 @@ function buildMenus() {
 }
 
 app.whenReady().then(async () => {
+  nativeTheme.themeSource = preferences().appearance === 'dark' ? 'dark' : 'light';
   win = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -86,7 +87,7 @@ app.whenReady().then(async () => {
     minHeight: 680,
     title: 'PiWire',
     icon:path.join(__dirname,'AppIcon.png'),
-    backgroundColor: '#ffffff',
+    backgroundColor: nativeTheme.shouldUseDarkColors ? '#192427' : '#ffffff',
     webPreferences: {
       preload: path.join(__dirname, 'preload.cjs'),
       contextIsolation: true,
@@ -172,6 +173,7 @@ case 'openSymbol': {
 case 'preferences': {
   const settings = preferences(data);
   if (data.language) buildMenus();
+  if (data.appearance) nativeTheme.themeSource = settings.appearance === 'dark' ? 'dark' : 'light';
   return settings;
 }
 case 'checkUpdate': return updates.check();

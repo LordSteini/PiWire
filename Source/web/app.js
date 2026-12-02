@@ -4,10 +4,31 @@ function native(action,data={}){if(window.desktop)return window.desktop.request(
 window.nativeReply=(id,result,error)=>{let p=requests.get(id);if(p){requests.delete(id);error?p.reject(Error(error)):p.resolve(result)}};
 let toastTimer;function toast(s){$('toast').textContent=s;$('toast').classList.add('show');clearTimeout(toastTimer);toastTimer=setTimeout(()=>$('toast').classList.remove('show'),4000)}
 function checkpoint(){undo.push(JSON.stringify(doc));if(undo.length>100)undo.shift();redo=[]}
-function changed(){let dirty=JSON.stringify(doc)!==saved;if(dirty!==dirtyState){dirtyState=dirty;native('dirty',{dirty}).catch(()=>{})}$('dirty').textContent=dirty?tr('Ungespeicherte Änderungen'):tr('Gespeichert');$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;render()}
+function changed(){let dirty=JSON.stringify(doc)!==saved;if(dirty!==dirtyState){dirtyState=dirty;native('dirty',{dirty}).catch(()=>{})}$('dirty').classList.toggle('unsaved',dirty);$('dirty').textContent=dirty?tr('Ungespeicherte Änderungen'):tr('Gespeichert');$('undo').disabled=!undo.length;$('redo').disabled=!redo.length;render()}
 let wireRoutes = [];
 let tourPreview = null;
 let symbolLibrary = [];
+let diagramPalette;
+
+function setEditorAppearance(appearance) {
+  const root = document.documentElement;
+  if (root.dataset.appearance === appearance) return;
+  root.dataset.appearance = appearance;
+  if (appearance === 'dark') {
+    const style = getComputedStyle(root);
+    diagramPalette = {
+      ink: style.getPropertyValue('--diagram-ink').trim(),
+      part: style.getPropertyValue('--diagram-part').trim(),
+      selected: style.getPropertyValue('--diagram-selected').trim(),
+      accent: style.getPropertyValue('--diagram-accent').trim(),
+      displayColor: C.darkCanvasColors(style.getPropertyValue('--canvas-color').trim()),
+    };
+  } else {
+    diagramPalette = undefined;
+  }
+  render(false);
+}
+
 function render(recalculate = true) {
   const project = tourPreview?.project ?? doc;
   const selection = tourPreview ? tourPreview.selection : selected;
@@ -15,7 +36,7 @@ function render(recalculate = true) {
   const routes = drag?.preview ? wireRoutes.map((wire, index) => index === drag.wireIndex ? drag.preview : wire) : wireRoutes;
   const handleRadius = 5 * view.w / Math.max(1, $('canvas').clientWidth);
   const focusedPart=document.activeElement?.closest?.('[data-part]')?.dataset.part;
-  $('scene').innerHTML = C.svg(project, {content:true, selected:selection, routes, handleRadius});
+  $('scene').innerHTML = C.svg(project, {content:true, selected:selection, routes, handleRadius, palette: diagramPalette});
   window.paintSimulation?.();
   if(focusedPart)[...$('scene').querySelectorAll('[data-part]')].find(p=>p.dataset.part===focusedPart)?.focus({preventScroll:true});
   $('title').textContent = project.title || tr('Schaltplan');
