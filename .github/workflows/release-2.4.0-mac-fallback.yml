@@ -41,7 +41,8 @@ jobs:
           trap 'hdiutil detach "$mountpoint"' EXIT
           test -L "$mountpoint/PiWire.app/Contents/Resources/simulation/runtime/macos-arm64/python/bin/python3" || test -x "$mountpoint/PiWire.app/Contents/Resources/simulation/runtime/macos-arm64/python/bin/python3"
           test -L "$mountpoint/Applications"
-          lipo -verify_arch arm64 x86_64 "$mountpoint/PiWire.app/Contents/MacOS/PiWire2"
+          architectures=$(lipo -archs "$mountpoint/PiWire.app/Contents/MacOS/PiWire2")
+          [[ " $architectures " == *" arm64 "* && " $architectures " == *" x86_64 "* ]]
           codesign --verify --deep --strict "$mountpoint/PiWire.app"
           python3 Source/simulation/check_bundle.py "$mountpoint/PiWire.app"
           python3 Source/mcp/check_bundle.py "$mountpoint/PiWire.app"
