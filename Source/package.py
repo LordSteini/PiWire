@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Package a previously built PiWire desktop app as a release download."""
 import json
+import os
 import pathlib
 import plistlib
 import shutil
@@ -15,6 +16,7 @@ version = json.loads((source / 'electron/package.json').read_text())['version']
 def archive(platform, destination):
     build = source / 'build' / platform
     if platform == 'mac':
+        build = pathlib.Path(os.environ.get('PIWIRE_MAC_BUILD_OUTPUT', source / 'build')).resolve() / 'mac'
         with (source / 'Info.plist').open('rb') as info:
             mac_version = plistlib.load(info)['CFBundleShortVersionString']
         image = f'PiWire-{mac_version}-macOS-universal.dmg'

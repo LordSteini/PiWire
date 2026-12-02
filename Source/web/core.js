@@ -475,13 +475,16 @@ function darkCanvasColors(background) {
   };
 }
 
-function drawPart(p, {printing=false, selected=false, palette, displayColor} = {}) {
+function drawPart(p, {printing=false, selected=false, palette, displayColor, reading} = {}) {
   const o = partOrigin(p), r = rect(p);
   const led = p.color ?? '#bd2c43';
   const color = printing ? '#000' : p.kind === 'led' ? displayColor?.(led) ?? led : palette?.ink ?? '#172a32';
   const accent = palette?.accent ?? '#008373';
   const paper = palette?.part ?? 'white';
-  let out = `<g data-part="${esc(p.id)}" class="part" transform="translate(${o.x} ${o.y})" color="${esc(color)}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">`;
+  const flagged = reading?.warning || reading?.closed;
+  const brightness = reading?.led ? Math.min(1, Math.max(0, reading.led / .008)) : 0;
+  let out = `<g data-part="${esc(p.id)}" class="part" transform="translate(${o.x} ${o.y})" color="${esc(color)}" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"${reading?.unsupported ? ' opacity=".4"' : ''}>`;
+  if (flagged) out += `<rect x="${r.x-o.x-7}" y="${r.y-o.y-7}" width="${r.w+14}" height="${r.h+14}" rx="5" stroke="${reading.warning ? '#a65700' : '#008373'}" stroke-width="2.5"/>`;
   if (!printing && p.kind === 'junction') {
     out += `<circle r="10" fill="transparent" stroke="${selected ? accent : 'none'}" stroke-dasharray="3 2"/>`;
   } else if (!printing) {
@@ -508,7 +511,7 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor} = {
         out += line(pin.x,pin.y,pin.x<0?-40:40,pin.y) + txt(pin.label,pin.x<0?-35:35,pin.y-4,pin.x<0?'start':'end',10);
       }
     } else {
-      if (p.kind === 'led' && !printing) out += '<path d="M-16 -18L16 0L-16 18Z" fill="currentColor" fill-opacity=".2" stroke="none"/>';
+      if (p.kind === 'led' && !printing) out += `<path d="M-16 -18L16 0L-16 18Z" fill="currentColor" fill-opacity="${reading ? .05 + brightness * .9 : .2}" stroke="none"/>`;
       out += body(p.kind);
       if (p.kind === 'resistor' && !p.hideValue && p.value) {
         const length = Array.from(p.value).length;
@@ -532,6 +535,10 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor} = {
   if (!printing) for (const pin of ports(p)) {
     out += `<circle data-pin="${esc(pin.key)}" data-owner="${esc(p.id)}" cx="${pin.x-o.x}" cy="${pin.y-o.y}" r="5" fill="${paper}" stroke="${accent}" stroke-width="2"><title>${esc(pin.detail ? pin.label+' · '+pin.detail : pin.label)}</title></circle>`;
   }
+  if (reading?.measurement && p.kind !== 'junction') {
+    const {voltage, current} = reading.measurement;
+    out += txt(`${voltage.toFixed(2)} V · ${(current * 1000).toFixed(2)} mA`, 0, r.y + r.h - o.y + 20, 'middle', 12);
+  }
   return out+'</g>';
 }
 function bounds(d,routes=[]){let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;function add(a,b){x=Math.min(x,a);y=Math.min(y,b);X=Math.max(X,a);Y=Math.max(Y,b)}for(let p of d.parts){let r=rect(p);add(r.x-130,r.y-75);add(r.x+r.w+170,r.y+r.h+75)}for(let r of routes)for(let p of r)add(p.x,p.y);return isFinite(x)?{x:x-20,y:y-20,w:X-x+40,h:Y-y+40}:{x:0,y:0,w:900,h:650};}
@@ -541,18 +548,19 @@ function svg(d, opts = {}) {
   const displayColor = palette?.displayColor;
   const paths = opts.routes ?? routes(d);
   const visible = visiblePaths(paths);
-  const boundsOfDrawing = bounds(d, paths);
+  const boundsOfDrawing = opts.box ?? bounds(d, paths);
   let content = d.wires.map((wire, index) => {
     const active = !printing && opts.selected === wire.id;
     const color = printing ? '#000' : esc(displayColor?.(wire.color) ?? wire.color);
     const width = active ? 3.2 : 1.6;
     return `<path d="${visible[index]}" fill="none" stroke="${color}" stroke-width="${width}" stroke-linejoin="round"${printing ? '' : ' pointer-events="none"'}/>`;
   }).join('');
-  if (!printing) {
+  if (!printing && !opts.standalone) {
     content += paths.map((points, wireIndex) => points.slice(1).map((p, index) =>
       samePoint(p, points[index]) ? '' : `<path class="wire-hit" data-wire="${esc(d.wires[wireIndex].id)}" data-segment="${index}" data-axis="${points[index].x === p.x ? 'x' : 'y'}" d="${path([points[index], p])}" vector-effect="non-scaling-stroke"/>`).join('')).join('');
   }
-  content += d.parts.map(p => drawPart(p, {printing, selected: opts.selected === p.id, palette, displayColor})).join('');
+  content += d.parts.map(p => drawPart(p, {printing, selected: opts.selected === p.id, palette, displayColor,
+    reading: opts.readings?.get(p.id)})).join('');
   const links = new Map();
   for (const wire of d.wires) for (const terminal of [wire.a, wire.b]) {
     const key = terminal.part + ':' + terminal.pin;

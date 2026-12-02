@@ -72,6 +72,11 @@ jobs:
             python_runtime="Source/simulation/runtime/${{ matrix.target }}/python/bin/python3"
           fi
           PIWIRE_REQUIRE_NGSPICE=1 "$python_runtime" -m unittest discover -s Source/simulation/tests -v
+      - name: Validate MCP protocol, workspace and live relay
+        run: |
+          npm ci --prefix Source/mcp
+          npm test --prefix Source/mcp
+          python Source/mcp/check_bundle.py Source/mcp
       - name: Build and test the real editor
         if: runner.os == 'Linux'
         shell: bash
@@ -145,6 +150,7 @@ jobs:
       - name: Install DEB and test the actual sandboxed app
         run: |
           sudo apt-get install -y "$PWD/release-assets/PiWire-2.3.0-Linux-x64.deb"
+          npm ci --prefix Source/mcp
           npm install --prefix Source/build/ui-tests playwright@1.56.1
           NODE_PATH="$PWD/Source/build/ui-tests/node_modules" PIWIRE_TEST_SANDBOX=1 xvfb-run -a node Source/simulation/tests/ui.cjs /opt/piwire/piwire
           sudo apt-get remove -y piwire
@@ -161,6 +167,9 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
       - uses: actions/download-artifact@v4
         with:
           pattern: runtime-macos-*
@@ -181,6 +190,7 @@ jobs:
           mkdir -p "$RUNNER_TEMP/PiWire DMG"
           hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/PiWire DMG" "$image"
           python3 Source/simulation/check_bundle.py "$RUNNER_TEMP/PiWire DMG/PiWire.app"
+          python3 Source/mcp/check_bundle.py "$RUNNER_TEMP/PiWire DMG/PiWire.app"
           test -L "$RUNNER_TEMP/PiWire DMG/Applications"
           codesign --verify --deep --strict "$RUNNER_TEMP/PiWire DMG/PiWire.app"
           hdiutil detach "$RUNNER_TEMP/PiWire DMG"

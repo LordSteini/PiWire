@@ -4,8 +4,9 @@ const assert=require('node:assert/strict');
 const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
 (async()=>{
   const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'piwire-ui-'));
+  const liveState=path.join(temporary,'Live connection');
   const executablePath=path.resolve(process.argv[2]);
-  const application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home')}});
+  const application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home'),PIWIRE_MCP_STATE_DIR:liveState}});
   try{
     const page=await application.firstWindow(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -62,7 +63,66 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     await application.evaluate(({dialog},file)=>{dialog.showSaveDialog=async()=>({canceled:false,filePath:file});},projectFile);
     await page.evaluate(()=>save());
     assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).simulation.code,imported,'native project save persists code');
+    await liveEditor(application,page,executablePath,temporary,projectFile,liveState);
     assert.deepEqual(errors,[]);
     console.log('PASS: packaged editor, simulation mode, real Python, buttons, keyboard focus, GPIO display, errors, reset and code persistence');
   }catch(error){const page=await application.firstWindow();console.error('UI diagnostics:',await page.evaluate(()=>({status:document.getElementById('simulationStatus').textContent,console:document.getElementById('simulationConsole').textContent,state:simulationState?.state,busy:simulationBusy,code:document.getElementById('simulationCode').value})).catch(()=>null));throw error;}finally{await application.evaluate(({app})=>app.exit(0)).catch(()=>{});await application.close().catch(()=>{});fs.rmSync(temporary,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});
+
+async function liveEditor(application,page,executable,workspace,projectFile,state) {
+  const sourceMcp=path.resolve(__dirname,'../../mcp');
+  const {Client}=require(require.resolve('@modelcontextprotocol/client',{paths:[sourceMcp]}));
+  const {StdioClientTransport}=require(require.resolve('@modelcontextprotocol/client/stdio',{paths:[sourceMcp]}));
+  const mcp=path.join(path.dirname(executable),'resources','app','mcp');
+  const client=new Client({name:'piwire-editor-check',version:'1'});
+  const env={...process.env,PIWIRE_MCP_STATE_DIR:state};
+  const transport=new StdioClientTransport({command:path.join(mcp,'runtime','linux-x64','node'),
+    args:[path.join(mcp,'server.mjs'),'--workspace',workspace],env});
+  await client.connect(transport);
+  const call=async(name,args={})=>{
+    const result=await client.callTool({name,arguments:args});
+    assert.ok(!result.isError,JSON.stringify(result.content));
+    return result.structuredContent;
+  };
+  try {
+    assert.deepEqual(await call('editor_status'),{documents:[]});
+    await application.evaluate(({dialog},folder)=>{
+      dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});
+    },workspace);
+    await page.evaluate(()=>{checkpoint();doc.title='Unsaved editor title';changed();openSettings();});
+    await page.locator('#mcpChoose').click();
+    await page.locator('#mcpShare').click();
+    await page.locator('#closeSettings').click();
+    await page.locator('#mcpIndicator').waitFor();
+    const [opened]=(await call('editor_status')).documents;
+    assert.equal(opened.title,'Unsaved editor title');
+    const target={document:opened.id};
+    const read=await call('project_read',{target});
+    const changed=await call('project_apply',{target,revision:read.revision,operations:[{op:'set_title',title:'MCP editor title'}]});
+    assert.equal(await page.locator('#title').textContent(),'MCP editor title');
+    await page.locator('#undo').click();
+    assert.equal(await page.locator('#title').textContent(),'Unsaved editor title');
+    const current=(await call('project_read',{target})).revision;
+    assert.notEqual(current,changed.revision);
+    await call('editor_save',{document:opened.id,revision:current});
+    assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).title,'Unsaved editor title');
+    const fixture=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../Beispiel-Ampel.piwire'),'utf8'));
+    const programmed=await call('project_apply',{target,revision:current,operations:[{op:'set_program',code:fixture.simulation.code}]});
+    await call('simulation_start',{target,revision:programmed.revision,mode:'python'});
+    await page.waitForFunction(()=>simulationState?.gpio?.some(pin=>pin.bcm===22&&pin.high));
+    const button=await page.evaluate(()=>doc.parts.find(part=>part.kind==='button').id);
+    await call('simulation_switch',{target,part:button,closed:true});
+    await page.waitForFunction(()=>simulationState.gpio.some(pin=>pin.bcm===17&&pin.high));
+    const stopped=await call('simulation_stop',{target});
+    assert.equal(stopped.state,'idle');
+    await page.locator('#mcpIndicator').click();
+    assert.deepEqual(await call('editor_status'),{documents:[]});
+    const denied=await client.callTool({name:'project_read',arguments:{target}});
+    assert.ok(denied.isError);
+    await page.locator('#drawingMode').click();
+    fs.writeFileSync(projectFile,JSON.stringify({...fixture,title:'External edit'}));
+    assert.equal(await page.evaluate(()=>save()),false);
+    assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).title,'External edit');
+    console.log('PASS: shared editor state, undo and save, live GPIO, revocation and external-save conflicts');
+  } finally { await client.close(); }
+}

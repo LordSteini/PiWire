@@ -402,7 +402,23 @@ $('renameForm').onsubmit = event => {
   dialog.close();
 };
 
-async function save(as=false){try{let snapshot=JSON.stringify(doc);let result=await native('save',{text:JSON.stringify(doc,null,2),name:doc.title||tr('Schaltplan'),as});if(result){saved=snapshot;changed();toast(tr('Projekt gespeichert.'));return true}}catch(e){toast(e.message)}return false}
+async function save(as=false, options={}) {
+  try {
+    const snapshot = JSON.stringify(doc);
+    const result = await native('save', {text:JSON.stringify(doc,null,2), name:doc.title||tr('Schaltplan'), as, ...options});
+    if (result) {
+      saved = snapshot;
+      changed();toast(tr('Projekt gespeichert.'));
+      return true;
+    }
+  } catch (error) {
+    if (options.mcpId) throw error;
+    toast(error.message.includes('REVISION_CONFLICT')
+      ? tr('Die Datei wurde außerhalb von PiWire geändert. Speichere unter einem neuen Namen oder öffne die Datei erneut.')
+      : error.message);
+  }
+  return false;
+}
 async function mayDiscard(){if(JSON.stringify(doc)===saved)return true;let r=await native('unsaved',{});if(r==='save')return save();return r==='discard'}
 $('save').onclick=()=>save();
 $('saveAs').onclick=()=>{
@@ -426,6 +442,7 @@ function projectAction(action) {
 }
 
 function showProject(project) {
+  window.endMcpShare?.();
   window.exitSimulationForProject?.();
   doc = project;
   saved = JSON.stringify(doc);

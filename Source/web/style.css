@@ -293,6 +293,9 @@ dialog select {
   gap: 8px 12px;
   padding-top: 8px;
 }
+.mcp-workspace { overflow-wrap: anywhere; min-width: 0; }
+.mcp-note { margin: 0; font-size: .85rem; }
+#mcpIndicator { font-size: .75rem; padding: 2px 6px; }
 #manualUpdateStatus {
   flex: 1 1 100%;
   margin: 0;

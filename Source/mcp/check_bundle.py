@@ -1,0 +1,189 @@
+"""Exercise PiWire through the packaged stdio MCP server and bundled runtimes."""
+import base64
+import hashlib
+import json
+import os
+from pathlib import Path
+import platform
+import queue
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+
+
+class Stdio:
+    def __init__(self, command, workspace):
+        env = {key: value for key, value in os.environ.items()
+               if not key.startswith(('PIWIRE_', 'PYTHON', 'NODE_', 'DYLD_'))}
+        env.pop('DISPLAY', None)
+        env.pop('WAYLAND_DISPLAY', None)
+        env['PATH'] = str(Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32') if os.name == 'nt' else '/usr/bin:/bin'
+        self.process = subprocess.Popen([*command, '--workspace', str(workspace)],
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, text=True, encoding='utf-8', cwd=workspace, env=env)
+        self.sequence = 0
+        self.responses = queue.Queue()
+
+        def reader():
+            for line in self.process.stdout:
+                self.responses.put(line)
+            self.responses.put(None)
+
+        threading.Thread(target=reader, daemon=True).start()
+
+    def send(self, method, params, notify=False):
+        self.sequence += 1
+        message = {'jsonrpc': '2.0', 'method': method, 'params': params}
+        if not notify:
+            message['id'] = self.sequence
+        self.process.stdin.write(json.dumps(message) + '\n')
+        self.process.stdin.flush()
+        if notify:
+            return None
+        while True:
+            try:
+                line = self.responses.get(timeout=45)
+            except queue.Empty as error:
+                raise RuntimeError(f'MCP did not respond to {method}') from error
+            if line is None:
+                raise RuntimeError(f'MCP exited during {method}')
+            response = json.loads(line)
+            if response.get('id') == self.sequence:
+                if 'error' in response:
+                    raise RuntimeError(response['error'])
+                return response['result']
+
+    def call(self, name, args, *, error=None, result=False):
+        reply = self.send('tools/call', {'name': name, 'arguments': args})
+        if error is not None:
+            assert reply.get('isError') and error in reply['content'][0]['text'], reply
+            return None
+        assert not reply.get('isError'), reply
+        return reply if result else reply['structuredContent']
+
+    def close(self):
+        self.process.stdin.close()
+        try:
+            assert self.process.wait(timeout=25) == 0
+        finally:
+            if self.process.poll() is None:
+                self.process.kill()
+                self.process.wait()
+            self.process.stdout.close()
+
+
+def launch_command(base):
+    if base.suffix == '.AppImage':
+        return [str(base), '--appimage-extract-and-run', '--mcp']
+    if (base / 'server.mjs').is_file():
+        return [shutil_which_node(), str(base / 'server.mjs')]
+    if base.suffix == '.app':
+        root = base / 'Contents/Resources/mcp'
+        target = 'darwin-arm64' if platform.machine() == 'arm64' else 'darwin-x64'
+    else:
+        root = base / 'resources/app/mcp'
+        target = 'win-x64' if os.name == 'nt' else 'linux-x64'
+    return [str(root / 'runtime' / target / ('node.exe' if os.name == 'nt' else 'node')), str(root / 'server.mjs')]
+
+
+def shutil_which_node():
+    from shutil import which
+    node = which('node')
+    if not node:
+        raise RuntimeError('Source test requires Node.js')
+    return node
+
+
+def check(base):
+    command = launch_command(base)
+    with tempfile.TemporaryDirectory(prefix='PiWire MCP check ') as folder:
+        workspace = Path(folder).resolve()
+        mcp = Stdio(command, workspace)
+        try:
+            initialized = mcp.send('initialize', {'protocolVersion': '2025-11-25', 'capabilities': {},
+                'clientInfo': {'name': 'piwire-package-check', 'version': '1'}})
+            assert initialized['serverInfo']['name'] == 'piwire'
+            mcp.send('notifications/initialized', {}, notify=True)
+            assert len(mcp.send('tools/list', {})['tools']) >= 20
+            assert mcp.call('simulation_runtime', {})['ngspice']
+            assert mcp.call('editor_status', {}) == {'documents': []}
+            filename = 'Traffic light.piwire'
+            target = {'target': {'path': filename}}
+            mcp.call('project_create', {'path': filename, 'template': 'traffic_light'})
+            project = mcp.call('project_read', target)
+            parts = project['project']['parts']
+            resistor = next(part for part in parts if part['kind'] == 'resistor')
+            button = next(part for part in parts if part['kind'] == 'button')
+            green = [part for part in parts if part['kind'] == 'led'][-1]
+            program = '# Verified through MCP\n' + project['project']['simulation']['code']
+            mcp.call('python_write', {'path': 'program.py', 'revision': None, 'text': program})
+            assert mcp.call('file_read', {'path': 'program.py'})['text'] == program
+            edits = [
+                {'op': 'update_part', 'id': resistor['id'], 'changes': {'value': '470 Ω'}},
+                {'op': 'set_program', 'code': program},
+            ]
+            revision = mcp.call('project_apply', {**target, 'revision': project['revision'], 'operations': edits})['revision']
+            result = mcp.call('project_read', target)
+            assert result['project']['simulation']['code'] == program
+            assert next(part for part in result['project']['parts'] if part['id'] == resistor['id'])['value'] == '470 Ω'
+            mcp.call('project_apply', {**target, 'revision': project['revision'], 'operations': edits}, error='REVISION_CONFLICT')
+            mcp.call('project_apply', {**target, 'revision': revision, 'operations': [
+                {'op': 'set_title', 'title': 'Invalid batch'},
+                {'op': 'add_wire', 'a': {'part': 'missing', 'pin': '0'}, 'b': {'part': 'missing', 'pin': '1'}},
+            ]}, error='Invalid wire')
+            assert mcp.call('project_read', target)['revision'] == revision
+            assert mcp.call('project_geometry', target)['parts'][0]['ports']
+            mcp.call('project_create', {'path': '../outside.piwire'}, error='relative')
+            mcp.call('project_export', {**target, 'output': 'schematic.pdf', 'format': 'pdf'})
+            assert (workspace / 'schematic.pdf').read_bytes().startswith(b'%PDF')
+            mcp.call('project_export', {**target, 'output': 'schematic.svg', 'format': 'svg'})
+            assert (workspace / 'schematic.svg').read_text(encoding='utf-8').startswith('<svg')
+            mcp.call('project_export', {**target, 'output': 'schematic.png', 'format': 'png'})
+
+            def image(args):
+                content = mcp.call('render', args, result=True)['content'][0]
+                assert content['type'] == 'image' and content['mimeType'] == 'image/png'
+                png = base64.b64decode(content['data'])
+                assert png.startswith(b'\x89PNG\r\n\x1a\n')
+                return hashlib.sha256(png).digest()
+
+            image(target)
+            mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'dc'})
+            assert mcp.call('simulation_poll', target)['state'] == 'completed'
+            mcp.call('simulation_stop', target)
+            mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
+
+            def wait(predicate):
+                until = time.monotonic() + 10
+                while time.monotonic() < until:
+                    state = mcp.call('simulation_poll', target)
+                    assert state['state'] != 'error', state
+                    if predicate(state):
+                        return state
+                    time.sleep(.04)
+                raise AssertionError('The traffic light did not reach the expected electrical state')
+
+            def high(state, bcm):
+                return any(row['bcm'] == bcm and row['high'] for row in state['gpio'])
+
+            wait(lambda state: high(state, 22))
+            before = image({**target, 'simulation': True})
+            mcp.call('simulation_switch', {**target, 'part': button['id'], 'closed': True})
+            pressed = wait(lambda state: high(state, 17) and not high(state, 22))
+            assert abs(next(m['current'] for m in pressed['measurements'] if m['id'] == green['id'])) < 0.00001
+            assert image({**target, 'simulation': True}) != before
+            mcp.call('simulation_switch', {**target, 'part': button['id'], 'closed': False})
+            wait(lambda state: high(state, 22))
+            mcp.call('simulation_reset', target)
+            assert mcp.call('simulation_poll', target)['state'] == 'idle'
+            assert 'schematic.pdf' in mcp.call('workspace_list', {})['files']
+            # Disconnect with a Python loop still running.
+            mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python'})
+        finally:
+            mcp.close()
+    print('PASS: packaged stdio MCP, revisions, renders and real interactive GPIO simulation')
+
+
+if __name__ == '__main__':
+    check(Path(sys.argv[1]).resolve())

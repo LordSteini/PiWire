@@ -2,7 +2,7 @@
 
 PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
 
-[Releases](https://github.com/LordSteini/PiWire/releases) · [User guide](docs/user-guide.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.3.0.md)
+[Releases](https://github.com/LordSteini/PiWire/releases) · [User guide](docs/user-guide.md) · [Coding agents (MCP)](docs/mcp.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.3.0.md)
 
 ![PiWire editor on macOS showing the traffic-light schematic with a selected wire](docs/screenshots/02-traffic-light-editor.webp)
 
@@ -28,6 +28,7 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 
 ## Features
 
+- **Coding agents (development builds).** Use the bundled local MCP server to edit projects, inspect previews, run simulations and share an open editor with Codex, Claude Code or another MCP client. [Setup and tools](docs/mcp.md)
 - **Offline simulation.** Switch between Draw and Simulation, run Python with GPIO Zero or the RPi.GPIO adapter, and interact with buttons and switches. Python and ngspice are included.
 - **Live electrical readings.** Inspect GPIO states and component voltage, current and power, with basic overload warnings. Open/save Python files or keep code inside the project.
 - **GPIO layout.** Choose physical header pins individually or as ranges. The editor shows GPIO and alternate-function labels and aligns terminals to the grid.
@@ -58,7 +59,7 @@ python3 build.py windows
 python3 build.py linux
 ```
 
-The macOS build requires the Xcode Command Line Tools. `python3 build.py mac-dev` builds a separate local test app. Windows and Linux builds verify the Electron archive checksum. To stage release artifacts, run `python3 package.py <mac|windows|linux> ../release-assets` after each build.
+Source builds require Node.js and npm to stage the MCP dependencies. The macOS build also requires the Xcode Command Line Tools. `python3 build.py mac-dev` builds a separate local test app. Windows and Linux builds verify the Electron archive checksum. To stage release artifacts, run `python3 package.py <mac|windows|linux> ../release-assets` after each build.
 
 [MIT License](LICENSE)
 

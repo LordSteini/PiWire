@@ -2,6 +2,11 @@ const {app,BrowserWindow,ipcMain,dialog,Menu,clipboard,nativeTheme}=require('ele
 const updates = require('./updates.cjs');
 const simulation = new (require('./simulation.cjs').SimulationHost)();
 const {preferences} = require('./preferences.cjs');
+const {EditorConnection, revision, desktopTools, node: bundledNode} = require('./mcp.cjs');
+const editorConnection = new EditorConnection();
+let mcpWorkspace = null;
+let fileRevision = null;
+let pendingRevision = null;
 let activeLanguage = 'en';
 const label = (de, en) => activeLanguage === 'de' ? de : en;
 const safeName=s=>String(s||label('Schaltplan', 'Schematic')).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,150);
@@ -110,9 +115,32 @@ app.whenReady().then(async () => {
 }).catch(error => {
   reportFailure(label('PiWire konnte nicht starten', 'PiWire could not start'), String(error));
 });
-app.on('before-quit',()=>simulation.close());
+app.on('before-quit',()=>{editorConnection.revoke();simulation.close();});
 app.on('window-all-closed',()=>app.quit());
 ipcMain.handle('piwire',async(event,action,data={})=>{if(event.sender!==win.webContents||event.senderFrame!==win.webContents.mainFrame)throw Error(label('Ungültiger Aufruf.', 'Invalid request.'));switch(action){
+case 'mcpChoose': {
+  const result = await dialog.showOpenDialog(win, {properties:['openDirectory']});
+  if (result.canceled) return null;
+  const workspace = await fs.realpath(result.filePaths[0]);
+  if (workspace !== mcpWorkspace) editorConnection.revoke();
+  mcpWorkspace = workspace;
+  return workspace;
+}
+case 'mcpCopy': {
+  if (!mcpWorkspace) return false;
+  const {connectionConfig} = await desktopTools();
+  clipboard.writeText(connectionConfig(mcpWorkspace, data.client, bundledNode));
+  return true;
+}
+case 'mcpShare': {
+  if (!mcpWorkspace) throw Error(label('Wähle einen Projektordner.', 'Choose a project folder.'));
+  return editorConnection.share(mcpWorkspace, file,
+    message => win.webContents.executeJavaScript(`window.piwireMcpRequest(${JSON.stringify(message)})`),
+    id => {
+      if (!win.isDestroyed()) win.webContents.executeJavaScript(`window.piwireMcpEnded(${JSON.stringify(id)})`).catch(console.error);
+    });
+}
+case 'mcpRevoke': editorConnection.revoke(data.id); return true;
 case 'openPython': {
   const source = await dialog.showOpenDialog(win,{filters:[{name:'Python',extensions:['py']}],properties:['openFile']});
   if(source.canceled)return null;
@@ -128,7 +156,7 @@ case 'savePython': {
   await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
 }
 case 'simulation': {
-  if (!['status','start','stop','poll','switch'].includes(data.action)) throw Error('Invalid simulation action');
+  if (!['status','start','stop','poll','switch','reset'].includes(data.action)) throw Error('Invalid simulation action');
   return simulation.request(data.action, data.payload || {});
 }
 case 'copyComponent': {
@@ -183,10 +211,57 @@ case 'showUpdate': return updates.showAsset();
 case 'dirty':
   if (process.platform === 'darwin') win.setDocumentEdited(!!data.dirty);
   return true;
-case'reset':file=null;return true;
-case'opened':file=pendingFile;pendingFile=null;return true;
-case'open':{let r=await dialog.showOpenDialog(win,{filters:[{name:label('PiWire-Projekt', 'PiWire project'),extensions:['piwire','json']}],properties:['openFile']});if(r.canceled)return null;let u=r.filePaths[0],stat=await fs.stat(u);if(stat.size>10_000_000)throw Error(label('Datei zu groß.', 'File is too large.'));let text=await fs.readFile(u,'utf8');pendingFile=u;return{text};}
-case'save':{if(typeof data.text!=='string'||Buffer.byteLength(data.text)>10_000_000)throw Error(label('Ungültiges Projekt.', 'Invalid project.'));let u=file;if(!u||data.as){let r=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name)+'.piwire',filters:[{name:label('PiWire-Projekt', 'PiWire project'),extensions:['piwire']}]});if(r.canceled)return false;u=r.filePath;}let tmp=u+'.tmp-'+process.pid;await fs.writeFile(tmp,data.text);await fs.rename(tmp,u);file=u;return true;}
+case 'reset':
+  editorConnection.revoke(); file = null; fileRevision = null; return true;
+case 'opened':
+  editorConnection.revoke(); file = pendingFile; fileRevision = pendingRevision;
+  pendingFile = null; pendingRevision = null; return true;
+case 'open': {
+  const result = await dialog.showOpenDialog(win, {filters:[{name:label('PiWire-Projekt', 'PiWire project'),
+    extensions:['piwire','json']}], properties:['openFile']});
+  if (result.canceled) return null;
+  const location = result.filePaths[0];
+  if ((await fs.stat(location)).size > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
+  const bytes = await fs.readFile(location);
+  if (bytes.length > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
+  const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
+  pendingFile = location; pendingRevision = revision(bytes);
+  return {text};
+}
+case 'save': {
+  if (typeof data.text !== 'string' || Buffer.byteLength(data.text) > 10_000_000) throw Error(label('Ungültiges Projekt.', 'Invalid project.'));
+  const {saveDesktopProject, saveNewInWorkspace} = await desktopTools();
+  if (data.mcpId) {
+    if (editorConnection.id !== data.mcpId) throw Error('Live document is no longer shared');
+    if (typeof data.mcpPath === 'string') {
+      const saved = await saveNewInWorkspace(mcpWorkspace, data.mcpPath, data.text);
+      file = saved.file; fileRevision = saved.revision;
+      return true;
+    }
+    if (!file) throw Error('Choose a workspace-relative .piwire path to save an untitled project');
+  }
+  let destination = file;
+  let expected = fileRevision;
+  if (!destination || data.as) {
+    const result = await dialog.showSaveDialog(win, {defaultPath:safeName(data.name)+'.piwire',
+      filters:[{name:label('PiWire-Projekt', 'PiWire project'),extensions:['piwire']}]});
+    if (result.canceled) return false;
+    destination = result.filePath;
+    if (destination !== file) {
+      try {
+        if ((await fs.stat(destination)).size > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
+        expected = revision(await fs.readFile(destination));
+      } catch (error) {
+        if (error.code !== 'ENOENT') throw error;
+        expected = null;
+      }
+    }
+  }
+  const next = await saveDesktopProject(destination, data.text, expected);
+  if (destination !== file) editorConnection.revoke();
+  fileRevision = next; file = destination;
+  return true;
+}
 case'confirm':{let r=await dialog.showMessageBox(win,{type:'question',message:String(data.message||label('Fortfahren?', 'Continue?')),detail:String(data.detail||''),buttons:[label('Fortfahren', 'Continue'),label('Abbrechen', 'Cancel')],cancelId:1,defaultId:1});return r.response===0;}
 case'unsaved':{let r=await dialog.showMessageBox(win,{type:'question',message:label('Änderungen speichern?', 'Save changes?'),detail:label('Dieses Projekt enthält ungespeicherte Änderungen.', 'This project has unsaved changes.'),buttons:[label('Speichern', 'Save'),label('Abbrechen', 'Cancel'),label('Verwerfen', 'Discard')],cancelId:1,defaultId:0});return['save','cancel','discard'][r.response];}
 case'close':allowClose=true;win.close();return true;

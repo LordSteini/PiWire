@@ -4,3 +4,5 @@ Source/build/
 Source/simulation/vendor/
 Source/simulation/runtime/
 __pycache__/
+
+Source/mcp/node_modules/

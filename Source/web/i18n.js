@@ -1,6 +1,16 @@
 'use strict';
 
 const messages = {
+  "Projektordner wählen …": "Choose project folder…",
+  "Agenten können Projekte in diesem Ordner bearbeiten und Python mit deinen lokalen Benutzerrechten ausführen.": "Agents can edit projects in this folder and run Python with your local user permissions.",
+  "Anderer Client": "Other client",
+  "MCP-Client": "MCP client",
+  "Konfiguration kopieren": "Copy configuration",
+  "Konfiguration kopiert.": "Configuration copied.",
+  "Offenes Projekt freigeben": "Share open project",
+  "Live-Freigabe beenden": "Stop sharing live project",
+  "Live-Freigabe aktiv": "Live sharing is active",
+  "Die Datei wurde außerhalb von PiWire geändert. Speichere unter einem neuen Namen oder öffne die Datei erneut.": "The file changed outside PiWire. Save under a new name or reopen the file.",
   "Laufzeit wird geladen …": "Loading runtime…",
   "Startet …": "Starting…",
   "Beende PiWire und führe den heruntergeladenen Installer aus.": "Quit PiWire and run the downloaded installer.",
@@ -314,6 +324,7 @@ function tr(source, ...values) {
   const message = language === 'en' ? messages[source] ?? source : source;
   return message.replace(/\{(\d+)\}/g, (token, index) => values[index] ?? token);
 }
+if (typeof module !== 'undefined') module.exports = {english: source => messages[source] ?? source};
 globalThis.piWireTranslate = tr;
 
 function localizeEditor(nextLanguage) {

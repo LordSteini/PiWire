@@ -1,6 +1,7 @@
 'use strict';
 let simulationMode=false, simulationBusy=false, simulationTimer=null, simulationState=null, simulationEpoch=0;
 let simulationRunningCode=null,simulationVisuals=null,simulationGPIOState=null;
+let simulationRunOwner=null, simulationProject=null;
 const simulationMutationActions=new Set(['undo','redo','duplicate','deletePart','deleteWire','rotate','apply','autoRoute','renameProject','renamePart','symbols','toggleParts','toggleInspector']);
 const simulationDefaultCode=`from gpiozero import LED, Button
 from time import sleep
@@ -109,11 +110,13 @@ function simulationResult(result) {
   simulationEditorStatus();
   if(repaint)render(false);
 }
-async function simulationStop() {
+async function simulationStop(action='stop') {
   clearTimeout(simulationTimer);simulationTimer=null;simulationEpoch++;heldSimulationButton=null;
   const epoch=simulationEpoch;
-  const result=await simulationCall('stop');
+  const result=await simulationCall(action);
   if(simulationMode&&epoch===simulationEpoch)simulationResult(result);
+  simulationRunOwner=null;
+  return result;
 }
 function simulationSchedule(epoch) {
   if(!simulationMode||epoch!==simulationEpoch)return;
@@ -157,23 +160,34 @@ async function simulationSetMode(enabled) {
 }
 $('drawingMode').onclick=()=>simulationSetMode(false).catch(e=>toast(e.message));
 $('simulateMode').onclick=()=>simulationSetMode(true).catch(e=>toast(e.message));
-$('simulationStart').onclick=async()=>{
-  if(simulationBusy)return;
+async function startSimulation({code=$('simulationCode').value, dc=false, workspace, owner=null}={}) {
+  if(simulationBusy)throw Error('The simulation is busy');
   simulationBusy=true;simulationControls();
   try {
     await simulationStop();
     $('simulationConsole').textContent='';
     const epoch=simulationEpoch;
-    simulationRunningCode=$('simulationCode').value;
+    simulationRunningCode=code;
+    simulationProject=structuredClone(doc);
     $('simulationStatus').textContent=tr('Startet …');
-    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(doc),code:simulationRunningCode});
+    const result=await simulationCall('start',{circuit:PiWireSimulation.compile(simulationProject),code:dc?'':code,dc,workspace});
     if(epoch!==simulationEpoch)return;
+    simulationRunOwner=owner;
     simulationResult(result);simulationSchedule(epoch);
-  }catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');}
+    return result;
+  }catch(error){simulationLog(error.message+'\n');$('simulationStatus').textContent=tr('Fehler');throw error;}
   finally{simulationBusy=false;simulationControls();}
-};
+}
+$('simulationStart').onclick=()=>startSimulation().catch(()=>{});
 $('simulationStop').onclick=()=>simulationStop().catch(e=>simulationLog(e.message+'\n'));
-$('simulationReset').onclick=async()=>{try{await simulationStop();simulationState=null;simulationVisuals=null;simulationGPIOState=null;$('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';$('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);}catch(e){simulationLog(e.message+'\n');}};
+async function resetSimulation() {
+  const result=await simulationStop('reset');
+  simulationState=null;simulationProject=null;simulationVisuals=null;simulationGPIOState=null;
+  $('simulationGPIO').textContent='';$('simulationError').hidden=true;$('simulationConsole').textContent='';
+  $('simulationWarnings').textContent='';$('simulationMeasurements').textContent='';render(false);
+  return {state:result.state,gpio:[],measurements:[],warnings:[],switches:{},console:'',errorLine:null};
+}
+$('simulationReset').onclick=()=>resetSimulation().catch(e=>simulationLog(e.message+'\n'));
 $('simulationCode').oninput=()=>{doc.simulation={version:1,code:$('simulationCode').value};$('simulationError').hidden=true;simulationEditorStatus();changed();};
 function insertSimulationText(text){
   const editor=$('simulationCode');editor.focus();
@@ -207,18 +221,22 @@ document.addEventListener('click',event=>{
 },true);
 let heldSimulationButton=null;
 async function simulationSwitch(part,closed) {
-  if(!simulationState?.nodes)return;
-  try{const epoch=simulationEpoch;const result=await simulationCall('switch',{part,closed});if(epoch===simulationEpoch)simulationResult(result);}catch(e){simulationLog(e.message+'\n');}
+  if(!simulationState?.nodes)throw Error('Start the simulation first');
+  const epoch=simulationEpoch;
+  const result=await simulationCall('switch',{part,closed});
+  if(epoch===simulationEpoch)simulationResult(result);
+  return result;
 }
+const switchFromEditor=(part,closed)=>simulationSwitch(part,closed).catch(e=>simulationLog(e.message+'\n'));
 $('canvas').addEventListener('pointerdown',event=>{
   if(!simulationMode)return;
   event.stopImmediatePropagation();event.preventDefault();
   const part=doc.parts.find(p=>p.id===event.target.closest('[data-part]')?.dataset.part);
   const model=part?.simulationModel??part?.kind;
-  if(model==='button'){heldSimulationButton=part.id;simulationSwitch(part.id,true);}
-  else if(['switch','closedSwitch','changeover'].includes(model))simulationSwitch(part.id,!simulationState?.switches?.[part.id]);
+  if(model==='button'){heldSimulationButton=part.id;switchFromEditor(part.id,true);}
+  else if(['switch','closedSwitch','changeover'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
 },true);
-function releaseSimulationButton(){if(heldSimulationButton){const part=heldSimulationButton;heldSimulationButton=null;simulationSwitch(part,false);}}
+function releaseSimulationButton(){if(heldSimulationButton){const part=heldSimulationButton;heldSimulationButton=null;switchFromEditor(part,false);}}
 window.addEventListener('pointerup',releaseSimulationButton,true);
 window.addEventListener('pointercancel',releaseSimulationButton,true);
 window.addEventListener('blur',releaseSimulationButton);
@@ -229,8 +247,8 @@ $('canvas').addEventListener('keydown',event=>{
   if(!id||!['button','switch','closedSwitch','changeover'].includes(model))return;
   event.preventDefault();event.stopImmediatePropagation();
   if(event.repeat)return;
-  if(model==='button'){heldSimulationButton=id;simulationSwitch(id,true);}
-  else simulationSwitch(id,!simulationState?.switches?.[id]);
+  if(model==='button'){heldSimulationButton=id;switchFromEditor(id,true);}
+  else switchFromEditor(id,!simulationState?.switches?.[id]);
 },true);
 window.addEventListener('keyup',event=>{if([' ','Enter'].includes(event.key))releaseSimulationButton();},true);
 // Native menu and keyboard commands must obey the same mode restrictions.
@@ -249,6 +267,7 @@ window.exitSimulationForProject=()=>{
   clearTimeout(simulationTimer);simulationEpoch++;
   if(simulationMode||simulationState)simulationCall('stop').catch(()=>{});
   simulationMode=false;simulationState=null;heldSimulationButton=null;simulationVisuals=null;simulationGPIOState=null;simulationTopology=null;simulationRunningCode=null;
+  simulationRunOwner=null;simulationProject=null;
   document.body.classList.remove('simulation-mode');$('simulationPane').hidden=true;
   $('drawingMode').setAttribute('aria-pressed','true');$('simulateMode').setAttribute('aria-pressed','false');
   for(const id of simulationMutationActions)$(id).disabled=false;

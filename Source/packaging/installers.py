@@ -108,7 +108,18 @@ Description: Raspberry Pi GPIO schematic editor and DC simulator
         (appdir/'usr/bin/piwire').symlink_to('../lib/piwire/piwire')
         (appdir/'piwire.desktop').write_text(desktop())
         shutil.copy2(icon,appdir/'piwire.png');(appdir/'.DirIcon').symlink_to('piwire.png')
-        launcher=appdir/'AppRun';launcher.write_text('#!/bin/sh\nAPPDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"\nexport APPDIR\nexec "$APPDIR/usr/lib/piwire/piwire" "$@"\n');launcher.chmod(0o755)
+        launcher=appdir/'AppRun'
+        launcher.write_text('''#!/bin/sh
+APPDIR="$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)"
+export APPDIR
+if [ "${1:-}" = --mcp ]; then
+  shift
+  MCP="$APPDIR/usr/lib/piwire/resources/app/mcp"
+  exec "$MCP/runtime/linux-x64/node" "$MCP/server.mjs" "$@"
+fi
+exec "$APPDIR/usr/lib/piwire/piwire" "$@"
+''')
+        launcher.chmod(0o755)
         tool=SOURCE/'build/appimagetool-x86_64.AppImage'
         download_verified(APPIMAGE_URL,tool,APPIMAGE_SHA)
         tool.chmod(0o755)

@@ -43,7 +43,7 @@
       <path id="preview" fill="none" stroke-width="2" stroke-dasharray="5 5"/>
     </svg>
   </div>
-  <footer><span id="status"></span><span id="dirty"></span></footer>
+  <footer><span id="status"></span><button id="mcpIndicator" type="button" hidden data-i18n="Live-Freigabe beenden">Live-Freigabe beenden</button><span id="dirty"></span></footer>
 </main>
 <section id="simulationPane" hidden aria-label="Simulation">
   <div class="simulation-heading"><b data-i18n="Simulation">Simulation</b><span id="simulationStatus" role="status" data-i18n="Bereit">Bereit</span></div>
@@ -166,6 +166,22 @@
         </select>
       </label>
     </section>
+    <section class="settings-group" aria-labelledby="mcpSettingsHeading">
+      <h3 id="mcpSettingsHeading">Coding Agents · MCP</h3>
+      <div class="settings-row">
+        <button id="mcpChoose" type="button" data-i18n="Projektordner wählen …">Projektordner wählen …</button>
+        <span id="mcpWorkspace" class="mcp-workspace" role="status"></span>
+      </div>
+      <p class="mcp-note" data-i18n="Agenten können Projekte in diesem Ordner bearbeiten und Python mit deinen lokalen Benutzerrechten ausführen.">Agenten können Projekte in diesem Ordner bearbeiten und Python mit deinen lokalen Benutzerrechten ausführen.</p>
+      <div class="settings-row">
+        <label for="mcpClient" data-i18n="MCP-Client">MCP-Client</label>
+        <select id="mcpClient"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="json" data-i18n="Anderer Client">Anderer Client</option></select>
+      </div>
+      <div class="dialog-actions">
+        <button id="mcpCopy" type="button" disabled data-i18n="Konfiguration kopieren">Konfiguration kopieren</button>
+        <button id="mcpShare" type="button" disabled data-i18n="Offenes Projekt freigeben">Offenes Projekt freigeben</button>
+      </div>
+    </section>
     <section class="settings-group" aria-labelledby="updateSettingsHeading">
       <h3 id="updateSettingsHeading">Updates</h3>
       <label class="settings-row">
@@ -264,5 +280,5 @@
     <button id="tourNext" class="primary" data-i18n="Weiter">Weiter</button>
   </div>
 </section>
-<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script></body></html>
+<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="project-edit.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script><script src="mcp.js"></script></body></html>
 

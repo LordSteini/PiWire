@@ -43,9 +43,13 @@ class Host:
         with self.lock:
             self.logs=[];self.circuit=None
             candidate=Circuit(data['circuit']);candidate.solve();self.circuit=candidate
-            self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,start_new_session=os.name != 'nt',creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
+            if data.get('dc'):
+                self.state='completed'
+                return {**candidate.snapshot(),'state':self.state,'console':'','errorLine':None}
+            workspace=data.get('workspace')
+            self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],cwd=workspace,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,start_new_session=os.name != 'nt',creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             child=self.worker;generation=self.generation
-            child.stdin.write(json.dumps({'code':code})+'\n');child.stdin.flush()
+            child.stdin.write(json.dumps({'code':code,'workspace':workspace})+'\n');child.stdin.flush()
             self.state='running'
             threading.Thread(target=self.consume,args=(child,generation),daemon=True).start()
         with self.lock:return {**self.circuit.snapshot(),'state':self.state,'console':'','errorLine':self.error_line}
@@ -77,6 +81,10 @@ class Host:
         if action=='status':return {'ngspice':bool(executable()),'gpiozero':importlib.util.find_spec('gpiozero') is not None,'python':sys.version.split()[0]}
         if action=='start':return self.start(data)
         if action=='stop':self.stop();return self.poll()
+        if action=='reset':
+            self.stop()
+            with self.lock:self.circuit=None;self.logs=[]
+            return self.poll()
         if action=='poll':return self.poll()
         if action=='switch':
             with self.lock:

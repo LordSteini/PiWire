@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """Build PiWire 2: python3 build.py mac|mac-dev|windows|linux. No third-party Python packages."""
-import sys, pathlib, subprocess, shutil, urllib.request, zipfile, hashlib, plistlib, tempfile, re, platform as host_platform
+import os, sys, pathlib, subprocess, shutil, urllib.request, zipfile, hashlib, plistlib, tempfile, re, platform as host_platform
 base=pathlib.Path(__file__).resolve().parent
 platform=sys.argv[1] if len(sys.argv)>1 else 'mac'
 variant=sys.argv[2] if platform=='mac-dev' and len(sys.argv)>2 else ''
 if variant and not re.fullmatch(r'[a-z0-9-]+',variant):
  raise SystemExit('Invalid local build name')
-out=base/'build'/(platform+'-'+variant if variant else platform)
+build_root=pathlib.Path(os.environ.get('PIWIRE_MAC_BUILD_OUTPUT', base/'build')) if platform.startswith('mac') else base/'build'
+out=build_root.resolve()/(platform+'-'+variant if variant else platform)
 out.mkdir(parents=True,exist_ok=True)
 if platform in ('mac','mac-dev'):
  development=platform=='mac-dev'
@@ -21,7 +22,7 @@ if platform in ('mac','mac-dev'):
  (thumbnail/'MacOS').mkdir(parents=True,exist_ok=True)
  (thumbnail/'Resources').mkdir(exist_ok=True)
  for arch in ['arm64','x86_64']:
-  subprocess.run(['swiftc',str(base/'mac.swift'),str(base/'mac-updates.swift'),str(base/'mac-simulation.swift'),'-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0','-framework','Cocoa','-framework','WebKit','-o',str(out/arch)],check=True)
+  subprocess.run(['swiftc',str(base/'mac.swift'),str(base/'mac-updates.swift'),str(base/'mac-simulation.swift'),str(base/'mac-mcp.swift'),'-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0','-framework','Cocoa','-framework','WebKit','-o',str(out/arch)],check=True)
   subprocess.run(['swiftc','-parse-as-library','-module-name','PiWireThumbnail',str(base/'mac-thumbnail.swift'),
                   '-module-cache-path',str(base/'build/cache'),'-target',arch+'-apple-macosx13.0',
                   '-Xlinker','-e','-Xlinker','_NSExtensionMain','-o',str(out/('thumbnail-'+arch))],check=True)
@@ -29,9 +30,14 @@ if platform in ('mac','mac-dev'):
  shutil.copy(base/'Info.plist',app/'Info.plist');shutil.copy(base/'AppIcon.icns',app/'Resources/AppIcon.icns');shutil.copytree(base/'web',app/'Resources/web',dirs_exist_ok=True)
  shutil.copy(base/'packaging/PiWireDocument.icns',app/'Resources/PiWireDocument.icns')
  shutil.rmtree(app/'Resources/simulation',ignore_errors=True)
- shutil.copytree(base/'simulation',app/'Resources/simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
+ shutil.copytree(base/'simulation',app/'Resources/simulation',ignore=shutil.ignore_patterns('__pycache__','tests','.empty'))
+ mcp_targets=['darwin-arm64' if host_platform.machine()=='arm64' else 'darwin-x64'] if development else ['darwin-arm64','darwin-x64']
+ subprocess.run([sys.executable,str(base/'mcp/stage.py'),str(app/'Resources/mcp'),*mcp_targets],check=True)
+ for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire'):
+  shutil.copy2(base/name,app/'Resources'/name)
  shutil.copy(base.parent/'LICENSE',app/'Resources/PiWire-LICENSE.txt')
  shutil.copy(base.parent/'docs/simulation.md',app/'Resources/Simulation-Guide.md')
+ shutil.copy(base.parent/'docs/mcp.md',app/'Resources/MCP-Guide.md')
  info=plistlib.loads((app/'Info.plist').read_bytes())
  if development:
   identifier=info['CFBundleIdentifier']+'.local'+('.'+variant if variant else '')
@@ -57,6 +63,7 @@ if platform in ('mac','mac-dev'):
                  str(base/'packaging/thumbnail-entitlements.plist'),str(thumbnail.parent)],check=True)
  subprocess.run(['codesign','--force','--deep','--sign','-',str(app.parent)],check=True)
  subprocess.run([sys.executable,str(base/'simulation/check_bundle.py'),str(app.parent)],check=True)
+ subprocess.run([sys.executable,str(base/'mcp/check_bundle.py'),str(app.parent)],check=True)
  if development:
   print('Built:',app.parent)
   sys.exit(0)
@@ -102,11 +109,16 @@ elif platform in ['windows','linux']:
  shutil.copytree(base/'web',dest/'web',dirs_exist_ok=True)
  shutil.rmtree(dest/'simulation',ignore_errors=True)
  shutil.copytree(base/'simulation',dest/'simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
+ subprocess.run([sys.executable,str(base/'mcp/stage.py'),str(dest/'mcp'),'win-x64' if platform=='windows' else 'linux-x64'],check=True)
+ for name in ('Beispiel-LED.piwire','Beispiel-Ampel.piwire'):
+  shutil.copy2(base/name,dest/name)
  shutil.copy(base.parent/'docs/simulation.md',out/'Simulation-Guide.md')
+ shutil.copy(base.parent/'docs/mcp.md',out/'MCP-Guide.md')
  old,new=('electron.exe','PiWire.exe') if platform=='windows' else ('electron','piwire')
  if (out/new).exists():(out/new).unlink()
  (out/old).rename(out/new)
  subprocess.run([sys.executable,str(base/'simulation/check_bundle.py'),str(out)],check=True)
+ subprocess.run([sys.executable,str(base/'mcp/check_bundle.py'),str(out)],check=True)
 else:raise SystemExit('Usage: python3 build.py mac|mac-dev|windows|linux')
 print('Built:',out)
 

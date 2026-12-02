@@ -1,4 +1,5 @@
 import Cocoa
+import CryptoKit
 import WebKit
 import UniformTypeIdentifiers
 
@@ -10,6 +11,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     private var web: WKWebView!
     private var file: URL?
     private var pendingFile: URL?
+    private var fileRevision: String?
+    private var pendingRevision: String?
+    private var mcpWorkspace: URL?
     private var externalDocuments: [URL] = []
     private var rendererReady = false
     private var openingExternalDocument = false
@@ -18,6 +22,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     private var pdfRequest: (id: Int, destination: URL)?
     private let updates = ReleaseUpdates()
     private let simulation = SimulationHost()
+    private let mcpBridge = MCPBridge()
     private let defaults = UserDefaults.standard
     private let systemLanguage = Locale.preferredLanguages.first?.lowercased().hasPrefix("de") == true ? "de" : "en"
 
@@ -243,6 +248,41 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
 
     private func respond(to action: String, data: [String: Any], id: Int) async throws {
         switch action {
+        case "mcpChoose":
+            let panel = NSOpenPanel()
+            panel.canChooseDirectories = true
+            panel.canChooseFiles = false
+            panel.allowsMultipleSelection = false
+            guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { reply(id); return }
+            let workspace = url.resolvingSymlinksInPath()
+            if workspace != mcpWorkspace { mcpBridge.revoke() }
+            mcpWorkspace = workspace
+            reply(id, workspace.path)
+        case "mcpCopy":
+            guard let workspace = mcpWorkspace, let client = data["client"] as? String else { reply(id, false); return }
+            let response = try await MCPBridge.request(["config", workspace.path, client])
+            guard let config = response["config"] as? String else { reply(id, false); return }
+            NSPasteboard.general.clearContents()
+            reply(id, NSPasteboard.general.setString(config, forType: .string))
+        case "mcpShare":
+            guard let workspace = mcpWorkspace else {
+                reply(id, error: text("Wähle einen Projektordner.", "Choose a project folder.")); return
+            }
+            let args = [workspace.path] + (file.map { [$0.path] } ?? [])
+            let shared = try await mcpBridge.share(args, dispatch: { [weak self] message in
+                guard let self else { throw MCPBridge.error("The editor closed") }
+                let result = try await self.web.callAsyncJavaScript(
+                    "return await window.piwireMcpRequest(message);",
+                    arguments: ["message": message], in: nil, contentWorld: .page
+                )
+                return result as? [String: Any] ?? [:]
+            }, ended: { [weak self] id in
+                self?.web.evaluateJavaScript("window.piwireMcpEnded('\(id)')")
+            })
+            reply(id, shared)
+        case "mcpRevoke":
+            if let shared = data["id"] as? String { mcpBridge.revoke(shared) }
+            reply(id, true)
         case "openPython":
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [UTType(filenameExtension: "py") ?? .plainText]
@@ -259,7 +299,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             reply(id, true)
         case "simulation":
             guard let command = data["action"] as? String,
-                  ["status", "start", "stop", "poll", "switch"].contains(command) else {
+                  ["status", "start", "stop", "poll", "switch", "reset"].contains(command) else {
                 reply(id, error: "Invalid simulation action")
                 return
             }
@@ -280,11 +320,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             window.isDocumentEdited = data["dirty"] as? Bool ?? false
             reply(id, true)
         case "reset":
-            file = nil
+            mcpBridge.revoke()
+            file = nil; fileRevision = nil
             reply(id, true)
         case "opened":
+            mcpBridge.revoke()
             file = pendingFile
-            pendingFile = nil
+            fileRevision = pendingRevision
+            pendingFile = nil; pendingRevision = nil
             reply(id, true)
         case "copyComponent":
             guard let component = data["text"] as? String, component.utf8.count <= 100_000 else { reply(id, false); return }
@@ -310,21 +353,50 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             let panel = NSOpenPanel()
             panel.allowedContentTypes = [isSymbol ? symbolType : projectType, .json]
             guard await panel.beginSheetModal(for: window) == .OK, let url = panel.url else { reply(id); return }
-            let value = try fileText(url)
-            if !isSymbol { pendingFile = url }
+            let (value, version) = try fileText(url)
+            if !isSymbol { pendingFile = url; pendingRevision = version }
             reply(id, ["text": value])
         case "save":
             guard let value = data["text"] as? String, value.utf8.count <= 10_000_000 else {
                 reply(id, error: text("Ungültiges Projekt.", "Invalid project."))
                 return
             }
+            if let shared = data["mcpId"] as? String {
+                guard mcpBridge.id == shared, let workspace = mcpWorkspace else {
+                    reply(id, error: "Live document is no longer shared"); return
+                }
+                if let relative = data["mcpPath"] as? String {
+                    let result = try await MCPBridge.request(["save-new", workspace.path],
+                        payload: ["relative": relative, "text": value])
+                    guard let saved = result["file"] as? String, let version = result["revision"] as? String else {
+                        throw MCPBridge.error("Invalid workspace save result")
+                    }
+                    file = URL(fileURLWithPath: saved)
+                    fileRevision = version
+                    reply(id, true); return
+                }
+                guard file != nil else {
+                    reply(id, error: "Choose a workspace-relative .piwire path to save an untitled project"); return
+                }
+            }
             var destination = file
             if destination == nil || data["as"] as? Bool == true {
                 destination = await savePanel(data["name"] as? String ?? text("Schaltplan", "Schematic"), extension: "piwire")
             }
             guard let destination else { reply(id, false); return }
-            try value.write(to: destination, atomically: true, encoding: .utf8)
+            let expected: String?
+            if destination == file { expected = fileRevision }
+            else if FileManager.default.fileExists(atPath: destination.path) { expected = try fileText(destination).1 }
+            else { expected = nil }
+            let result = try await MCPBridge.request(["save", destination.path],
+                payload: ["text": value, "expected": expected as Any? ?? NSNull()])
+            guard let version = result["revision"] as? String else { throw MCPBridge.error("Invalid save result") }
+            if destination != file {
+                mcpBridge.revoke()
+                _ = try? await web.evaluateJavaScript("window.endMcpShare()")
+            }
             file = destination
+            fileRevision = version
             reply(id, true)
         case "confirm":
             let alert = NSAlert()
@@ -353,11 +425,14 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         }
     }
 
-    private func fileText(_ url: URL) throws -> String {
+    private func fileText(_ url: URL) throws -> (String, String) {
         let size = try url.resourceValues(forKeys: [.fileSizeKey]).fileSize ?? 0
         if size <= 10_000_000 {
             let contents = try Data(contentsOf: url)
-            if contents.count <= 10_000_000, let value = String(data: contents, encoding: .utf8) { return value }
+            if contents.count <= 10_000_000, let value = String(data: contents, encoding: .utf8) {
+                let digest = SHA256.hash(data: contents).map { String(format: "%02x", $0) }.joined()
+                return (value, digest)
+            }
         }
         throw NSError(domain: "PiWire", code: 1, userInfo: [
             NSLocalizedDescriptionKey: text("Datei zu groß oder ungültig.", "File is too large or invalid.")
@@ -379,13 +454,15 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             while !externalDocuments.isEmpty {
                 let url = externalDocuments.removeFirst()
                 do {
-                    let source = try fileText(url)
+                    let (source, version) = try fileText(url)
                     let opened = try await web.callAsyncJavaScript(
                         "return await window.openExternalProject(text);",
                         arguments: ["text": source], in: nil, contentWorld: .page
                     )
                     if opened as? Bool == true {
+                        mcpBridge.revoke()
                         file = url
+                        fileRevision = version
                     } else {
                         // Keep the current project if the user cancels an Open request.
                         externalDocuments.removeAll()
@@ -475,7 +552,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
-        if allowClose { simulation.close(); return .terminateNow }
+        if allowClose { mcpBridge.revoke(); simulation.close(); return .terminateNow }
         web?.evaluateJavaScript("window.requestClose()")
         return .terminateCancel
     }

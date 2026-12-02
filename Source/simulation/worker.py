@@ -36,6 +36,7 @@ class Console(io.TextIOBase):
 
 def main():
     init=json.loads(wire_in.readline())
+    if init.get('workspace'):sys.path.append(init['workspace'])
     sys.stdout=sys.stderr=Console()
     from adapters.rpigpio import install
     install(request)
