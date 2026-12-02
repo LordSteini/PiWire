@@ -1,0 +1,58 @@
+name: Publish verified PiWire 2.4.0
+on:
+  push:
+    branches: [temp/piwire-2.4.0-publish]
+permissions:
+  actions: read
+  contents: write
+concurrency: piwire-v2.4.0
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      RELEASE_COMMIT: 42305eaab520f7d34f8f36a05aca192149440212
+      BUILD_RUN: '46872723451'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 42305eaab520f7d34f8f36a05aca192149440212
+          persist-credentials: false
+      - name: Confirm the tested release commit and installer jobs
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$RELEASE_COMMIT"
+          test "$(gh run view 46864759692 --repo "$GITHUB_REPOSITORY" --json headSha --jq '.headSha')" = "$RELEASE_COMMIT"
+          test "$(gh run view 46864759692 --repo "$GITHUB_REPOSITORY" --json jobs --jq '[.jobs[]|select(.name=="windows-installer" or .name=="linux-installers")|.conclusion] == ["success","success"]')" = true
+          test "$(gh run view "$BUILD_RUN" --repo "$GITHUB_REPOSITORY" --json headSha,conclusion --jq '.headSha=="ea0454576ab7d4a1419b89456daa33adfe40183b" and .conclusion=="success"')" = true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46872723451
+          name: PiWire-release-candidate
+          path: release-assets
+      - name: Verify the four installers and publish the release
+        run: |
+          set -euo pipefail
+          notes="$PWD/docs/piwire-2.4.0.md"
+          cd release-assets
+          expected=(PiWire-2.4.0-Linux-x64.AppImage PiWire-2.4.0-Linux-x64.deb
+                    PiWire-2.4.0-Windows-x64-Setup.exe PiWire-2.4.0-macOS-universal.dmg)
+          sha256sum --strict --check SHA256SUMS.txt
+          diff -u <(printf '%s\n' "${expected[@]}" | LC_ALL=C sort) <(awk '{print $2}' SHA256SUMS.txt | LC_ALL=C sort)
+          for asset in "${expected[@]}"; do test -s "$asset"; done
+          local_digests=$(sha256sum "${expected[@]}" SHA256SUMS.txt | awk '{print $2, "sha256:"$1}' | LC_ALL=C sort)
+          if gh release view v2.4.0 --repo "$GITHUB_REPOSITORY" --json isDraft,targetCommitish > "$RUNNER_TEMP/piwire-release.json" 2>/dev/null; then
+            test "$(jq -r '.targetCommitish' "$RUNNER_TEMP/piwire-release.json")" = "$RELEASE_COMMIT"
+            if test "$(jq -r '.isDraft' "$RUNNER_TEMP/piwire-release.json")" = true; then
+              gh release upload v2.4.0 "${expected[@]}" SHA256SUMS.txt --clobber --repo "$GITHUB_REPOSITORY"
+            fi
+          else
+            gh release create v2.4.0 "${expected[@]}" SHA256SUMS.txt --draft --target "$RELEASE_COMMIT" \
+              --title "PiWire 2.4.0 — Coding agents and MCP" --notes-file "$notes" --repo "$GITHUB_REPOSITORY"
+          fi
+          remote_digests=$(gh release view v2.4.0 --repo "$GITHUB_REPOSITORY" --json assets --jq '.assets[]|select(.state=="uploaded")|[.name,.digest]|join(" ")' | LC_ALL=C sort)
+          diff -u <(echo "$local_digests") <(echo "$remote_digests")
+          gh release edit v2.4.0 --draft=false --latest --repo "$GITHUB_REPOSITORY"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/v2.4.0" --jq '.object.sha')" = "$RELEASE_COMMIT"
