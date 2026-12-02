@@ -1,4 +1,4 @@
-PiWire 2.3.0 — GPIO schematics and DC simulation
+PiWire 2.4.0 — GPIO schematics and DC simulation
 
 PiWire works offline. Python, ngspice, GPIO Zero and their notices are included.
 Do not separate the app's internal runtime files from the application.

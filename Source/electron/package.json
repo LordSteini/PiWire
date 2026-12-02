@@ -1,6 +1,6 @@
 {
   "name": "piwire",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "description": "Raspberry Pi GPIO schematic editor and DC simulator",
   "main": "main.cjs",
   "license": "MIT"

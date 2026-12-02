@@ -1,4 +1,4 @@
-PiWire 2.3.0 — GPIO-Schaltpläne und Gleichstromsimulation
+PiWire 2.4.0 — GPIO-Schaltpläne und Gleichstromsimulation
 
 PiWire funktioniert offline. Python, ngspice, GPIO Zero und die zugehörigen
 Lizenzhinweise werden mitgeliefert. Interne Laufzeitdateien gehören zur App.

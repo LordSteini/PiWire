@@ -71,7 +71,7 @@ Build Windows runtimes in MSYS2 MINGW64 with gcc/make/bison/flex and Python avai
 
 ## Installation packages
 
-- **Windows 10/11 x64:** run `PiWire-2.3.0-Windows-x64-Setup.exe`. It installs per user without an administrator prompt, adds a Start menu shortcut, registers the application for `.piwire` files and includes an uninstaller. Unknown files created inside the installation folder are preserved on uninstall.
+- **Windows 10/11 x64:** run `PiWire-2.4.0-Windows-x64-Setup.exe`. It installs per user without an administrator prompt, adds a Start menu shortcut, registers the application for `.piwire` files and includes an uninstaller. Unknown files created inside the installation folder are preserved on uninstall.
 - **Linux x86-64, glibc 2.35+:** the DEB integrates PiWire into the application menu and registers project files. It declares ordinary desktop-library dependencies; Python and ngspice are bundled. AppImage is the portable alternative and requires FUSE (or extraction) and a kernel configuration that supports Chromium's namespace sandbox. On Ubuntu systems that restrict user namespaces, use the DEB, which installs Chromium's sandbox helper with its required ownership/permissions.
 - **macOS 13+, Apple Silicon/Intel:** open the universal DMG and drag PiWire into Applications. Both architectures' Python/ngspice runtimes are included. Open the installed app from Applications.
 

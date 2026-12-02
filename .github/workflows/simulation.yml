@@ -1,4 +1,4 @@
-name: Validate simulation release
+name: Build and verify PiWire release
 on:
   pull_request:
     paths: ['Source/**', '.github/workflows/**']
@@ -120,10 +120,11 @@ jobs:
           $env:NODE_PATH="$PWD/Source/build/packaging-tools/node_modules"
           python Source/build.py windows
           python Source/packaging/installers.py windows release-assets
-          python Source/packaging/check_installer.py windows release-assets/PiWire-2.3.0-Windows-x64-Setup.exe
+          $version = node -p "require('./Source/electron/package.json').version"
+          python Source/packaging/check_installer.py windows "release-assets/PiWire-$version-Windows-x64-Setup.exe"
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-2.3.0-Windows-installer
+          name: PiWire-Windows-installer
           path: release-assets/*
   linux-installers:
     needs: runtimes
@@ -146,17 +147,19 @@ jobs:
       - run: python -m pip install pillow==11.3.0
       - run: python Source/build.py linux
       - run: python Source/packaging/installers.py linux release-assets
-      - run: python Source/packaging/check_installer.py linux release-assets/PiWire-2.3.0-Linux-x64.deb release-assets/PiWire-2.3.0-Linux-x64.AppImage
       - name: Install DEB and test the actual sandboxed app
         run: |
-          sudo apt-get install -y "$PWD/release-assets/PiWire-2.3.0-Linux-x64.deb"
+          version=$(node -p "require('./Source/electron/package.json').version")
+          deb="release-assets/PiWire-$version-Linux-x64.deb"
+          python3 Source/packaging/check_installer.py linux "$deb" "release-assets/PiWire-$version-Linux-x64.AppImage"
+          sudo apt-get install -y "$PWD/$deb"
           npm ci --prefix Source/mcp
           npm install --prefix Source/build/ui-tests playwright@1.56.1
           NODE_PATH="$PWD/Source/build/ui-tests/node_modules" PIWIRE_TEST_SANDBOX=1 xvfb-run -a node Source/simulation/tests/ui.cjs /opt/piwire/piwire
           sudo apt-get remove -y piwire
       - uses: actions/upload-artifact@v4
         with:
-          name: PiWire-2.3.0-Linux-installers
+          name: PiWire-Linux-installers
           path: release-assets/*
   mac-dmg:
     needs: runtimes
@@ -202,52 +205,22 @@ jobs:
     needs: [windows-installer, linux-installers, mac-dmg]
     runs-on: ubuntu-22.04
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           pattern: PiWire-*-installer*
           merge-multiple: true
           path: release-assets
-      - name: Generate checksums
-        run: cd release-assets && sha256sum PiWire-* > SHA256SUMS.txt
+      - name: Verify the complete release and generate checksums
+        run: |
+          set -euo pipefail
+          version=$(python3 -c 'import json; print(json.load(open("Source/electron/package.json"))["version"])')
+          cd release-assets
+          expected=("PiWire-$version-Linux-x64.AppImage" "PiWire-$version-Linux-x64.deb"
+                    "PiWire-$version-Windows-x64-Setup.exe" "PiWire-$version-macOS-universal.dmg")
+          for package in "${expected[@]}"; do test -s "$package"; done
+          sha256sum "${expected[@]}" > SHA256SUMS.txt
       - uses: actions/upload-artifact@v4
         with:
           name: PiWire-release-candidate
           path: release-assets/*
-  prepare-draft:
-    needs: release-candidate
-    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
-    runs-on: ubuntu-22.04
-    permissions:
-      contents: write
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/download-artifact@v4
-        with:
-          name: PiWire-release-candidate
-          path: release-assets
-      - name: Prepare a reviewable draft without publishing
-        env:
-          GH_TOKEN: ${{ github.token }}
-          CANDIDATE_SHA: ${{ github.event.pull_request.head.sha }}
-          CANDIDATE_BRANCH: ${{ github.event.pull_request.head.ref }}
-        run: |
-          set -euo pipefail
-          if [ ! -f release-assets/PiWire-2.3.0-macOS-universal.dmg ]; then
-            echo "The 2.3.0 draft requires matching packages for every platform."
-            exit 0
-          fi
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/$CANDIDATE_BRANCH" --jq '.object.sha')
-          if [ "$current" != "$CANDIDATE_SHA" ]; then
-            echo "A newer candidate exists; leaving the draft unchanged."
-            exit 0
-          fi
-          if gh release view v2.3.0 --json isDraft --jq '.isDraft' > draft-status; then
-            if [ "$(cat draft-status)" != true ]; then
-              echo "Version 2.3.0 is already published; refusing to replace it."
-              exit 1
-            fi
-            gh release edit v2.3.0 --target "$CANDIDATE_SHA" --notes-file docs/piwire-2.3.0.md
-          else
-            gh release create v2.3.0 --draft --target "$CANDIDATE_SHA" --title "PiWire 2.3.0 — GPIO and DC simulation" --notes-file docs/piwire-2.3.0.md
-          fi
-          gh release upload v2.3.0 release-assets/* --clobber
