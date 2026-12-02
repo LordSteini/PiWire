@@ -1,0 +1,66 @@
+name: Complete PiWire 2.4.0 release candidate
+on:
+  push:
+    branches: [temp/piwire-2.4.0-mac-installer]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  mac-dmg:
+    runs-on: macos-15-intel
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 42305eaab520f7d34f8f36a05aca192149440212
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46864759692
+          pattern: runtime-macos-*
+          merge-multiple: true
+          path: Source/build/runtime-downloads
+      - name: Build and verify the universal macOS installer
+        run: |
+          set -euo pipefail
+          for archive in Source/build/runtime-downloads/*.tar.gz; do
+            tar -xzf "$archive" -C Source/simulation
+          done
+          python3 Source/build.py mac
+          python3 Source/package.py mac release-assets
+          image="release-assets/PiWire-2.4.0-macOS-universal.dmg"
+          hdiutil verify "$image"
+          mountpoint=$(mktemp -d)
+          hdiutil attach -readonly -nobrowse -mountpoint "$mountpoint" "$image"
+          trap 'hdiutil detach "$mountpoint"' EXIT
+          test -L "$mountpoint/PiWire.app/Contents/Resources/simulation/runtime/macos-arm64/python/bin/python3" || test -x "$mountpoint/PiWire.app/Contents/Resources/simulation/runtime/macos-arm64/python/bin/python3"
+          test -L "$mountpoint/Applications"
+          lipo -verify_arch arm64 x86_64 "$mountpoint/PiWire.app/Contents/MacOS/PiWire2"
+          codesign --verify --deep --strict "$mountpoint/PiWire.app"
+          python3 Source/simulation/check_bundle.py "$mountpoint/PiWire.app"
+          python3 Source/mcp/check_bundle.py "$mountpoint/PiWire.app"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 46864759692
+          pattern: PiWire-*-installer*
+          merge-multiple: true
+          path: release-assets
+      - name: Verify the complete release and generate checksums
+        run: |
+          set -euo pipefail
+          cd release-assets
+          expected=(PiWire-2.4.0-Linux-x64.AppImage PiWire-2.4.0-Linux-x64.deb
+                    PiWire-2.4.0-Windows-x64-Setup.exe PiWire-2.4.0-macOS-universal.dmg)
+          for package in "${expected[@]}"; do test -s "$package"; done
+          shasum -a 256 "${expected[@]}" > SHA256SUMS.txt
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PiWire-release-candidate
+          path: release-assets/*
