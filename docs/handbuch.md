@@ -1,4 +1,4 @@
-# PiWire 2.4.0 Benutzerhandbuch
+# PiWire 2.5.0 Benutzerhandbuch
 
 [Zur Übersicht und zu den Downloads](../README.md) · [English](user-guide.md)
 

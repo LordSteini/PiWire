@@ -124,7 +124,7 @@ const parameterSchemas = {
   ldr:[field('illuminance','Illuminance','lx',100,0,1000000)],
   ntc:[field('temperature','Temperature','°C',25,-273.15,1000)],
   ptc:[field('temperature','Temperature','°C',25,-273.15,1000)],
-  tempSensor:[field('temperature','Temperature','°C',25,-55,150)],
+  tempSensor:[field('temperature','Temperature','°C',25,-40,125)],
   lightSensor:[field('illuminance','Illuminance','lx',100,0,65535)],
   motor:[field('ratedVoltage','Rated voltage','V',6,0.001,1000000)],
   servo:[field('angle','Position','°',90,0,180)],
@@ -197,7 +197,7 @@ function catalogGlyph(kind) {
   if (!glyph) return null;
   const arrow='<path d="M-30 30L30 -30M20 -30H30V-20"/>';
   const lightIn='<path d="M-24 -44L-8 -28M-16 -28H-8V-36M-7 -50L9 -34M1 -34H9V-42"/>';
-  if (glyph==='block'||blockLabels[kind]) return drawCatalogBlock(make(kind,0,0));
+  if (glyph==='block'||blockLabels[kind]) return drawCatalogBlock({kind,pins:item.pins});
   switch(glyph) {
     case 'resistorArrow': return body('resistor')+arrow;
     case 'ldr': return body('resistor')+'<circle r="36"/>'+lightIn;
@@ -214,7 +214,7 @@ function catalogGlyph(kind) {
     case 'phototransistor': return '<circle r="30"/><path d="M-12 -22V22M-12 -12L-20 -30V-50M-12 12L20 30V50"/><path d="M20 30L8 28L14 19Z" fill="currentColor"/>'+lightIn;
     case 'thyristor': return body('diode')+'<path d="M16 15L20 30V50"/>';
     case 'triac': return '<path d="M-50 0H-25M25 0H50M-25 -22L15 -7L-25 8ZM15 -24V9M25 -8L-15 7L25 22ZM-15 -9V24M15 22L20 30V50"/>';
-    case 'bridge': return '<path d="M0 -50V-30L30 0L0 30L-30 0L0 -30M30 0H50M-30 0H-50M0 30V50M-22 -8L-8 -22M8 -22L22 -8M-22 8L-8 22M8 22L22 8"/>'+txt('+',38,-12,'middle',11)+txt('−',-38,-12,'middle',11);
+    case 'bridge': return '<path d="M0 -50V-30M0 30V50M30 0H50M-30 0H-50"/>'+[[15,-15,45],[15,15,-45],[-15,-15,-45],[-15,15,45]].map(([x,y,a])=>`<g transform="translate(${x} ${y}) rotate(${a})"><path d="M-21.213 0H-6M6 0H21.213M-6 -7L6 0L-6 7ZM6 -8V8"/></g>`).join('')+txt('+',38,-12,'middle',11)+txt('−',-38,-12,'middle',11);
     case 'acSupply': return '<path d="M-50 0H-22M22 0H50"/><circle r="22"/><path d="M-15 0C-10 -18 -5 -18 0 0S10 18 15 0"/>';
     case 'currentSource': return '<path d="M-50 0H-22M22 0H50M-13 0H13M6 -6L13 0L6 6"/><circle r="22"/>';
     case 'pulseSource': return '<path d="M-50 0H-22M22 0H50M-15 8H-8V-8H8V8H15"/><circle r="22"/>';
@@ -276,7 +276,7 @@ case'relay':return '<rect x="-30" y="-22" width="25" height="44"/><path d="M-50 
 case'pi':return '<rect x="-28" y="-35" width="56" height="70"/>'+txt('GPIO',0,5,'middle',12)+'<path d="M28 -20H50M28 0H50M28 20H50"/>';
 default:return '<rect x="-28" y="-30" width="56" height="60"/><path d="M-50 -18H-28M-50 18H-28M28 -18H50M28 18H50"/>'+txt(k==='i2c'?'I²C':k==='spi'?'SPI':k==='connector'?'J':'IC',0,5,'middle',15);
 }}
-const icon=k=>{const box=catalogBox(make(k,0,0));const view=box?`${-box.w/2-12} ${-box.h/2-12} ${box.w+24} ${box.h+24}`:'-60 -55 120 110';return `<svg viewBox="${view}" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${body(k)}</g></svg>`;};
+const icon=k=>{const box=catalogBox({kind:k,pins:template(k)?.pins??[]});const view=box?`${-box.w/2-12} ${-box.h/2-12} ${box.w+24} ${box.h+24}`:'-60 -55 120 110';return `<svg viewBox="${view}" aria-hidden="true"><g fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">${body(k)}</g></svg>`;};
 function make(kind,x,y){let t=catalog.find(c=>c.kind===kind)||catalog.find(c=>c.kind==='custom');return{id:id(),kind:t.kind,name:translate(t.name),value:translate(t.value),pins:[...t.pins],x,y,rotation:0,piPins:kind==='pi'?[1,11,25]:[]};}
 const piHeight=p=>Math.max(480,(p.piPins.length+2)*40);
 const GRID_SIZE = 20;

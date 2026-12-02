@@ -83,7 +83,27 @@ jobs:
         run: |
           python3 Source/build.py linux
           npm install --prefix Source/build/ui-tests playwright@1.56.1
-          NODE_PATH="$PWD/Source/build/ui-tests/node_modules" xvfb-run -a node Source/simulation/tests/ui.cjs Source/build/linux/piwire
+          mkdir -p Source/build/catalog-check
+          NODE_PATH="$PWD/Source/build/ui-tests/node_modules" xvfb-run -a node Source/simulation/tests/ui.cjs Source/build/linux/piwire 2>&1 | tee Source/build/catalog-check/editor.log
+      - name: Summarize editor validation
+        if: always() && runner.os == 'Linux'
+        shell: bash
+        run: |
+          if [ -f Source/build/catalog-check/editor.log ]; then
+            echo '### Packaged editor validation' >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -100 Source/build/catalog-check/editor.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload catalog review screenshots
+        if: always() && runner.os == 'Linux'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PiWire-catalog-review
+          path: |
+            Source/build/catalog-check/*.png
+            Source/build/catalog-check/editor.log
+          if-no-files-found: ignore
       - name: Archive native runtime
         shell: bash
         run: tar -czf runtime-${{ matrix.target }}.tar.gz -C Source/simulation runtime/${{ matrix.target }} vendor
