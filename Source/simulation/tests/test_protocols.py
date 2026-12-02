@@ -11,6 +11,7 @@ sys.path.insert(0,str(Path(__file__).resolve().parents[1]))
 import protocol_models as P
 from engine import Circuit,executable,MODELS
 from host import Host
+from transient import Trace
 from test_hardening import part,circuit
 
 
@@ -148,7 +149,10 @@ class Peripherals(unittest.TestCase):
         documents=json.loads(subprocess.check_output(['node','-e',script],cwd=root,text=True))
         self.assertEqual(len(documents),95)
         for document in documents:
-            with self.subTest(kind=document['parts'][0]['model']):Circuit(document).solve()
+            with self.subTest(kind=document['parts'][0]['model']):
+                Circuit(document).solve()
+                if document['parts'][0]['model'] not in ('pi','ground','junction'):
+                    Trace(Circuit(document),{'duration':.001,'samples':3,'parts':[document['parts'][0]['id']]})
         for name,expected in [('busExample','OLED: PIWIRE'),('adcExample','ADC CH0:')]:
             script="const C=require('./Source/web/core.js'),S=require('./Source/web/simulation-core.js');const p=C."+name+"();console.log(JSON.stringify({circuit:S.compile(p),code:p.simulation.code}));"
             data=json.loads(subprocess.check_output(['node','-e',script],cwd=root,text=True))

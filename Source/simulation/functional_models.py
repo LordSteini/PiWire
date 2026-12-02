@@ -98,7 +98,7 @@ def netlist(part,index,p,closed=False,transient=False,latched=False):
     elif model=='speaker':lines += [f'Rpart{index} {a} voice{index} {p["value"]}',f'Lvoice{index} voice{index} {b} {p["inductance"]} IC=0']
     elif model=='buzzer':lines.append(f'Rpart{index} {a} {b} {p["resistance"]}')
     elif model=='servo':
-        lines += [f'Bpower{index} {a} {b} I=({v(a,b)}>0.1?{p["quiescentCurrent"]}:0)',f'Rinput{index} {t[2]} filter{index} {p["responseTime"]/1e-9}',f'Cfilter{index} filter{index} {b} 1e-9 IC={p["controlVoltage"]*(.05+.05*p["angle"]/180)}']
+        lines += [f'Rsupply{index} {a} {b} 1e6',f'Rcontrol{index} {t[2]} {b} 1e6',f'Bpower{index} {a} {b} I=({v(a,b)}>0.1?{p["quiescentCurrent"]}:0)',f'Rinput{index} {t[2]} filter{index} {p["responseTime"]/1e-9}',f'Cfilter{index} filter{index} {b} 1e-9 IC={p["controlVoltage"]*(.05+.05*p["angle"]/180)}']
     elif model in ('rgbLed','sevenSegment'):
         cathode=t[-1];main=(0,len(t)-1)
         for k,anode in enumerate(t[:-1]):lines.append(f'Dlight{index}_{k} {anode} {cathode} model{index}')

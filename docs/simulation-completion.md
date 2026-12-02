@@ -54,7 +54,7 @@ Bounds: 1 ns–1000 s, 2–2001 displayed samples, up to 8 traced components thr
 
 ## Verification
 
-92 Python/ngspice tests cover the complete default catalog, analytical RC/RL references, stored energy, transformer isolation, dependent sources, contacts, motor startup, relay hysteresis, fuse trip, semiconductor/analog and logic comparison circuits, bus frames, conversion timing and power/wiring failures. Real Python worker tests exercise smbus2, spidev, serial and GPIO Zero MCP3008. Editor/topology and MCP suites additionally check schema parity, save/load, actual plots/cursor, examples, display rendering and session cleanup. The release-verification workflow runs native runtimes on Linux, Windows and both Mac architectures and verifies EXE, DEB/AppImage and universal DMG packages without publishing a release.
+92 Python/ngspice tests cover DC and native transient calculation of the complete default catalog, analytical RC/RL references, stored energy, transformer isolation, dependent sources, contacts, motor startup, relay hysteresis, fuse trip, semiconductor/analog and logic comparison circuits, bus frames, conversion timing and power/wiring failures. Real Python worker tests exercise smbus2, spidev, serial and GPIO Zero MCP3008. Editor/topology and MCP suites additionally check schema parity, save/load, actual plots/cursor, examples, display rendering and session cleanup. The release-verification workflow runs native runtimes on Linux, Windows and both Mac architectures and verifies EXE, DEB/AppImage and universal DMG packages without publishing a release.
 
 ## References
 
