@@ -34,6 +34,7 @@ const partFields = z.strictObject({
   rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]),
   pins: z.array(z.string().max(80)).max(40), piPins: z.array(z.number().int().min(1).max(40)).min(1).max(40),
   color: color.nullable(), hideName: z.boolean().nullable(), hideValue: z.boolean().nullable(),
+  parameters: z.record(z.string(), z.number().finite()).nullable(),
   symbol: symbol.nullable(), simulationModel: z.enum(Topology.models).nullable(),
 }).partial();
 const wireFields = z.strictObject({

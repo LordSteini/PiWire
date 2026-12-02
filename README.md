@@ -33,11 +33,13 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 - **Live electrical readings.** Inspect GPIO states and component voltage, current and power, with basic overload warnings. Open/save Python files or keep code inside the project.
 - **GPIO layout.** Choose physical header pins individually or as ranges. The editor shows GPIO and alternate-function labels and aligns terminals to the grid.
 - **Routing and junctions.** Connect terminals, place corners on the grid, drag wire segments or corner handles, and connect to an existing wire to create a junction. Shift-click starts from an existing wire. Automatic routing looks for separate tracks and uses a gap to mark unconnected crossings.
-- **Component editing.** Use 34 built-in templates including resistors, LEDs, passive parts, relays, switches, power sources, test instruments, and GPIO modules. Resistance appears inside the symbol. Customize LED colors and hide component names or values independently.
+- **Component editing.** Use 96 categorized built-in templates including resistors, LEDs, passive parts, relays, switches, power sources, test instruments, and GPIO modules. Resistance appears inside the symbol. Customize LED colors and hide component names or values independently.
 - **Own symbols.** Draw lines, rectangles and ellipses, then place named terminals. Save symbols in the local palette, share editable `.piwire-symbol` files, or export a vector SVG. Projects carry the geometry of custom symbols they use.
 - **Workspace.** Collapse the palette and inspector, rename a project by clicking its title, copy and paste components, and undo or redo edits. Native menus group file actions, view controls and help.
 - **Project files and exports.** Save an editable `.piwire` project or create a monochrome A4 PDF or SVG. On macOS, PiWire registers as an editor for its project files and provides a document icon plus a Quick Look thumbnail extension.
 - **Settings and help.** Switch between German and English, control GitHub update checks, reopen the tour, or browse the help by topic.
+
+[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). New templates are drawing-only until their models are implemented.
 
 Simulation uses simplified electrical models. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
