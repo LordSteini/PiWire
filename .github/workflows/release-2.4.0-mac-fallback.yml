@@ -26,7 +26,28 @@ jobs:
           pattern: runtime-macos-*
           merge-multiple: true
           path: Source/build/runtime-downloads
+      - name: Cache pinned MCP downloads
+        uses: actions/cache@v4
+        with:
+          path: Source/build/mcp-stage/npm
+          key: piwire-mcp-macos-${{ hashFiles('Source/mcp/package-lock.json') }}
+      - name: Download both SVG renderer architectures
+        env:
+          npm_config_fetch_retries: '3'
+          npm_config_fetch_timeout: '35000'
+          npm_config_fetch_retry_mintimeout: '3000'
+          npm_config_fetch_retry_maxtimeout: '8000'
+        run: |
+          set -euo pipefail
+          cache="$PWD/Source/build/mcp-stage/npm"
+          npm cache add @resvg/resvg-js-darwin-x64@2.6.2 --cache "$cache" --prefer-offline
+          npm cache add @resvg/resvg-js-darwin-arm64@2.6.2 --cache "$cache" --prefer-offline
       - name: Build and verify the universal macOS installer
+        env:
+          npm_config_fetch_retries: '2'
+          npm_config_fetch_timeout: '35000'
+          npm_config_fetch_retry_mintimeout: '3000'
+          npm_config_fetch_retry_maxtimeout: '8000'
         run: |
           set -euo pipefail
           for archive in Source/build/runtime-downloads/*.tar.gz; do
