@@ -22,6 +22,7 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       VERIFIED_RUN: '47066144892'
       VERIFIED_SHA: b973967d453851db7f6cc49c99395e9a16402553
+      RELEASE_SHA: 092105a877546a6540587459e137a71369f76963
     steps:
       - uses: actions/checkout@v4
         with:
@@ -32,7 +33,9 @@ jobs:
           test "$GITHUB_REF" = refs/heads/main
           test "$(node -p "require('./Source/electron/package.json').version")" = 2.5.0
           git merge-base --is-ancestor "$VERIFIED_SHA" HEAD
+          git merge-base --is-ancestor "$RELEASE_SHA" HEAD
           git diff --exit-code "$VERIFIED_SHA" HEAD -- Source .github/workflows/simulation.yml
+          git diff --exit-code "$RELEASE_SHA" HEAD -- Source README.md docs
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN" > verified-run.json
           gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN/jobs?per_page=100" > verified-jobs.json
           python3 - <<'PY'
@@ -75,15 +78,15 @@ jobs:
           import json, os
           r=json.load(open('existing-release.json'))
           assert r['isDraft'], 'Refusing to overwrite an already published release'
-          assert r['targetCommitish']==os.environ['GITHUB_SHA'], 'Draft belongs to a different commit'
+          assert r['targetCommitish']==os.environ['RELEASE_SHA'], 'Draft belongs to a different commit'
           PY
           else
-            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+            gh release create "$tag" --target "$RELEASE_SHA" --draft \
               --title 'PiWire 2.5.0 — Electronics simulation and in-place updates' \
               --notes-file docs/piwire-2.5.0.md
           fi
           gh release upload "$tag" release-assets/* --clobber
-          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > uploaded-release.json
+          gh api "repos/$GITHUB_REPOSITORY/releases?per_page=100" --jq '.[] | select(.tag_name == "v2.5.0")' > uploaded-release.json
           python3 - <<'PY'
           from pathlib import Path
           import hashlib, json
