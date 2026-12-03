@@ -1,0 +1,425 @@
+{
+  "version": 2,
+  "title": "GPIO-controlled DC motor",
+  "parts": [
+    {
+      "id": "pi",
+      "kind": "pi",
+      "name": "Raspberry Pi",
+      "value": "40-pin header",
+      "pins": [],
+      "x": 240,
+      "y": 440,
+      "rotation": 0,
+      "piPins": [
+        11,
+        6
+      ]
+    },
+    {
+      "id": "gate-resistor",
+      "kind": "resistor",
+      "name": "R1",
+      "value": "220 Ω",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 470,
+      "y": 400,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "gate-pulldown",
+      "kind": "resistor",
+      "name": "R2",
+      "value": "10 kΩ",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 600,
+      "y": 520,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "mosfet",
+      "kind": "mosfet",
+      "name": "Logic-level MOSFET",
+      "value": "",
+      "pins": [
+        "G",
+        "D",
+        "S"
+      ],
+      "x": 720,
+      "y": 400,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "motor",
+      "kind": "motor",
+      "name": "DC motor",
+      "value": "6 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 740,
+      "y": 220,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "flyback",
+      "kind": "diode",
+      "name": "Flyback diode",
+      "value": "1N5819",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "x": 920,
+      "y": 220,
+      "rotation": 270,
+      "piPins": []
+    },
+    {
+      "id": "motor-supply",
+      "kind": "battery",
+      "name": "Motor supply",
+      "value": "6 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 1100,
+      "y": 360,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "supply-tap",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 920,
+      "y": 130,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "drain-tap",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 740,
+      "y": 310,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "gate-tap",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 600,
+      "y": 400,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "ground-tap-1",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 600,
+      "y": 620,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "ground-tap-2",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 740,
+      "y": 620,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    }
+  ],
+  "wires": [
+    {
+      "id": "pi-11--gate-resistor-0",
+      "a": {
+        "part": "pi",
+        "pin": "11"
+      },
+      "b": {
+        "part": "gate-resistor",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 380,
+          "y": 240
+        },
+        {
+          "x": 380,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "gate-resistor-1--gate-tap-0",
+      "a": {
+        "part": "gate-resistor",
+        "pin": "1"
+      },
+      "b": {
+        "part": "gate-tap",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "gate-tap-0--mosfet-0",
+      "a": {
+        "part": "gate-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "mosfet",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "gate-tap-0--gate-pulldown-0",
+      "a": {
+        "part": "gate-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "gate-pulldown",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "motor-1--drain-tap-0",
+      "a": {
+        "part": "motor",
+        "pin": "1"
+      },
+      "b": {
+        "part": "drain-tap",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "drain-tap-0--mosfet-1",
+      "a": {
+        "part": "drain-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "mosfet",
+        "pin": "1"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "drain-tap-0--flyback-0",
+      "a": {
+        "part": "drain-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "flyback",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 920,
+          "y": 310
+        }
+      ]
+    },
+    {
+      "id": "motor-0--supply-tap-0",
+      "a": {
+        "part": "motor",
+        "pin": "0"
+      },
+      "b": {
+        "part": "supply-tap",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 740,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "supply-tap-0--flyback-1",
+      "a": {
+        "part": "supply-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "flyback",
+        "pin": "1"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "supply-tap-0--motor-supply-0",
+      "a": {
+        "part": "supply-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "motor-supply",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 1100,
+          "y": 130
+        }
+      ]
+    },
+    {
+      "id": "pi-6--ground-tap-1-0",
+      "a": {
+        "part": "pi",
+        "pin": "6"
+      },
+      "b": {
+        "part": "ground-tap-1",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 360,
+          "y": 640
+        },
+        {
+          "x": 360,
+          "y": 620
+        }
+      ]
+    },
+    {
+      "id": "gate-pulldown-1--ground-tap-1-0",
+      "a": {
+        "part": "gate-pulldown",
+        "pin": "1"
+      },
+      "b": {
+        "part": "ground-tap-1",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "ground-tap-1-0--ground-tap-2-0",
+      "a": {
+        "part": "ground-tap-1",
+        "pin": "0"
+      },
+      "b": {
+        "part": "ground-tap-2",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "mosfet-2--ground-tap-2-0",
+      "a": {
+        "part": "mosfet",
+        "pin": "2"
+      },
+      "b": {
+        "part": "ground-tap-2",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "ground-tap-2-0--motor-supply-1",
+      "a": {
+        "part": "ground-tap-2",
+        "pin": "0"
+      },
+      "b": {
+        "part": "motor-supply",
+        "pin": "1"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 1100,
+          "y": 620
+        }
+      ]
+    }
+  ]
+}

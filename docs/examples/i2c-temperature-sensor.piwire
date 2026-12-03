@@ -1,0 +1,182 @@
+{
+  "version": 2,
+  "title": "I²C temperature sensor",
+  "parts": [
+    {
+      "id": "pi",
+      "kind": "pi",
+      "name": "Raspberry Pi",
+      "value": "40-pin header",
+      "pins": [],
+      "x": 260,
+      "y": 420,
+      "rotation": 0,
+      "piPins": [
+        1,
+        6,
+        3,
+        5
+      ]
+    },
+    {
+      "id": "sensor",
+      "kind": "tempSensor",
+      "name": "Temperature sensor",
+      "value": "",
+      "pins": [
+        "VCC",
+        "GND",
+        "SDA",
+        "SCL",
+        "ALERT",
+        "ADD0"
+      ],
+      "x": 740,
+      "y": 420,
+      "rotation": 0,
+      "piPins": [],
+      "hideValue": true
+    },
+    {
+      "id": "ground-tap",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 600,
+      "y": 400,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    }
+  ],
+  "wires": [
+    {
+      "id": "pi-1--sensor-0",
+      "a": {
+        "part": "pi",
+        "pin": "1"
+      },
+      "b": {
+        "part": "sensor",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 420,
+          "y": 220
+        },
+        {
+          "x": 420,
+          "y": 380
+        }
+      ]
+    },
+    {
+      "id": "pi-6--ground-tap-0",
+      "a": {
+        "part": "pi",
+        "pin": "6"
+      },
+      "b": {
+        "part": "ground-tap",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 460,
+          "y": 360
+        },
+        {
+          "x": 460,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "ground-tap-0--sensor-1",
+      "a": {
+        "part": "ground-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "sensor",
+        "pin": "1"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "pi-3--sensor-2",
+      "a": {
+        "part": "pi",
+        "pin": "3"
+      },
+      "b": {
+        "part": "sensor",
+        "pin": "2"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 500,
+          "y": 480
+        },
+        {
+          "x": 500,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "id": "pi-5--sensor-3",
+      "a": {
+        "part": "pi",
+        "pin": "5"
+      },
+      "b": {
+        "part": "sensor",
+        "pin": "3"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 540,
+          "y": 620
+        },
+        {
+          "x": 540,
+          "y": 440
+        }
+      ]
+    },
+    {
+      "id": "ground-tap-0--sensor-5",
+      "a": {
+        "part": "ground-tap",
+        "pin": "0"
+      },
+      "b": {
+        "part": "sensor",
+        "pin": "5"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 600,
+          "y": 460
+        }
+      ]
+    }
+  ]
+}

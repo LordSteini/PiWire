@@ -1,0 +1,242 @@
+{
+  "version": 2,
+  "title": "Voltage divider",
+  "parts": [
+    {
+      "id": "supply",
+      "kind": "supply",
+      "name": "DC supply",
+      "value": "5 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 340,
+      "y": 420,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "r1",
+      "kind": "resistor",
+      "name": "R1",
+      "value": "1 kΩ",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 580,
+      "y": 320,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "r2",
+      "kind": "resistor",
+      "name": "R2",
+      "value": "1 kΩ",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 580,
+      "y": 520,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "meter",
+      "kind": "voltmeter",
+      "name": "Output voltage",
+      "value": "",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 800,
+      "y": 520,
+      "rotation": 90,
+      "piPins": []
+    },
+    {
+      "id": "output",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 580,
+      "y": 420,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "common",
+      "kind": "junction",
+      "name": "Verbindungsknoten",
+      "value": "",
+      "pins": [
+        "1"
+      ],
+      "x": 580,
+      "y": 620,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    },
+    {
+      "id": "ground",
+      "kind": "ground",
+      "name": "Masse",
+      "value": "",
+      "pins": [
+        "GND"
+      ],
+      "x": 580,
+      "y": 720,
+      "rotation": 0,
+      "piPins": [],
+      "hideName": true
+    }
+  ],
+  "wires": [
+    {
+      "id": "supply-0--r1-0",
+      "a": {
+        "part": "supply",
+        "pin": "0"
+      },
+      "b": {
+        "part": "r1",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 340,
+          "y": 220
+        },
+        {
+          "x": 580,
+          "y": 220
+        }
+      ]
+    },
+    {
+      "id": "r1-1--output-0",
+      "a": {
+        "part": "r1",
+        "pin": "1"
+      },
+      "b": {
+        "part": "output",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "output-0--r2-0",
+      "a": {
+        "part": "output",
+        "pin": "0"
+      },
+      "b": {
+        "part": "r2",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "output-0--meter-0",
+      "a": {
+        "part": "output",
+        "pin": "0"
+      },
+      "b": {
+        "part": "meter",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 800,
+          "y": 420
+        }
+      ]
+    },
+    {
+      "id": "r2-1--common-0",
+      "a": {
+        "part": "r2",
+        "pin": "1"
+      },
+      "b": {
+        "part": "common",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "meter-1--common-0",
+      "a": {
+        "part": "meter",
+        "pin": "1"
+      },
+      "b": {
+        "part": "common",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 800,
+          "y": 620
+        }
+      ]
+    },
+    {
+      "id": "supply-1--common-0",
+      "a": {
+        "part": "supply",
+        "pin": "1"
+      },
+      "b": {
+        "part": "common",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": [
+        {
+          "x": 340,
+          "y": 620
+        }
+      ]
+    },
+    {
+      "id": "common-0--ground-0",
+      "a": {
+        "part": "common",
+        "pin": "0"
+      },
+      "b": {
+        "part": "ground",
+        "pin": "0"
+      },
+      "color": "#374953",
+      "manual": true,
+      "bends": []
+    }
+  ]
+}
