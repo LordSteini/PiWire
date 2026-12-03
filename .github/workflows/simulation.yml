@@ -95,13 +95,14 @@ jobs:
             tail -100 Source/build/catalog-check/editor.log >> "$GITHUB_STEP_SUMMARY"
             echo '```' >> "$GITHUB_STEP_SUMMARY"
           fi
-      - name: Upload catalog review screenshots
+      - name: Upload editor review screenshots
         if: always() && runner.os == 'Linux'
         uses: actions/upload-artifact@v4
         with:
-          name: PiWire-catalog-review
+          name: PiWire-editor-review
           path: |
             Source/build/catalog-check/*.png
+            Source/build/simulation-review/*.png
             Source/build/catalog-check/editor.log
           if-no-files-found: ignore
       - name: Archive native runtime
@@ -116,7 +117,7 @@ jobs:
   windows-installer:
     needs: runtimes
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -149,7 +150,7 @@ jobs:
   linux-installers:
     needs: runtimes
     runs-on: ubuntu-22.04
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -173,6 +174,7 @@ jobs:
           deb="release-assets/PiWire-$version-Linux-x64.deb"
           python3 Source/packaging/check_installer.py linux "$deb" "release-assets/PiWire-$version-Linux-x64.AppImage"
           sudo apt-get install -y "$PWD/$deb"
+          sudo "${pythonLocation}/bin/python3" Source/packaging/check_update.py deb "$PWD/$deb"
           npm ci --prefix Source/mcp
           npm install --prefix Source/build/ui-tests playwright@1.56.1
           NODE_PATH="$PWD/Source/build/ui-tests/node_modules" PIWIRE_TEST_SANDBOX=1 xvfb-run -a node Source/simulation/tests/ui.cjs /opt/piwire/piwire
@@ -184,7 +186,7 @@ jobs:
   mac-dmg:
     needs: runtimes
     runs-on: macos-15
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -217,6 +219,7 @@ jobs:
           test -L "$RUNNER_TEMP/PiWire DMG/Applications"
           codesign --verify --deep --strict "$RUNNER_TEMP/PiWire DMG/PiWire.app"
           hdiutil detach "$RUNNER_TEMP/PiWire DMG"
+          Source/simulation/runtime/macos-arm64/python/bin/python3 Source/packaging/check_update.py mac "$PWD/$image"
       - uses: actions/upload-artifact@v4
         with:
           name: PiWire-macOS-installer

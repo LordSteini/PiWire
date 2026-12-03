@@ -1,0 +1,134 @@
+{
+  "version": 2,
+  "title": "Battery, switch and lamp",
+  "parts": [
+    {
+      "id": "8f872418-37e2-4145-9be1-1c9e9885fada",
+      "kind": "battery",
+      "name": "Battery · 6 V",
+      "value": "6 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 300,
+      "y": 260,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "019587e3-6078-451d-b9fe-13b633a77aa9",
+      "kind": "switch",
+      "name": "Light switch",
+      "value": "",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 600,
+      "y": 260,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "4e6fb380-c880-4173-983c-d24caa8e2335",
+      "kind": "lamp",
+      "name": "Lamp · 6 V / 1 W",
+      "value": "6 V",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 600,
+      "y": 500,
+      "rotation": 0,
+      "piPins": [],
+      "parameters": {
+        "ratedPower": 1
+      }
+    }
+  ],
+  "wires": [
+    {
+      "id": "ed54776b-e143-4f06-a721-310b4455793a",
+      "a": {
+        "part": "8f872418-37e2-4145-9be1-1c9e9885fada",
+        "pin": "0"
+      },
+      "b": {
+        "part": "019587e3-6078-451d-b9fe-13b633a77aa9",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": [
+        {
+          "x": 250,
+          "y": 140
+        },
+        {
+          "x": 550,
+          "y": 140
+        }
+      ],
+      "manual": true
+    },
+    {
+      "id": "a2b75fdb-a8e5-4e46-ae39-824cd79208aa",
+      "a": {
+        "part": "019587e3-6078-451d-b9fe-13b633a77aa9",
+        "pin": "1"
+      },
+      "b": {
+        "part": "4e6fb380-c880-4173-983c-d24caa8e2335",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": [
+        {
+          "x": 760,
+          "y": 260
+        },
+        {
+          "x": 760,
+          "y": 400
+        },
+        {
+          "x": 550,
+          "y": 400
+        }
+      ],
+      "manual": true
+    },
+    {
+      "id": "b967d377-bbe7-4812-a092-7228400d4d0d",
+      "a": {
+        "part": "4e6fb380-c880-4173-983c-d24caa8e2335",
+        "pin": "1"
+      },
+      "b": {
+        "part": "8f872418-37e2-4145-9be1-1c9e9885fada",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "bends": [
+        {
+          "x": 760,
+          "y": 500
+        },
+        {
+          "x": 760,
+          "y": 640
+        },
+        {
+          "x": 350,
+          "y": 640
+        }
+      ],
+      "manual": true
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": ""
+  }
+}

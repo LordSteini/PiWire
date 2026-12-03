@@ -17,7 +17,7 @@ final class SimulationHost {
             var message = try JSONSerialization.data(withJSONObject: ["id": id, "action": action, "data": data])
             message.append(10)
             try input?.write(contentsOf: message)
-            DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
+            DispatchQueue.main.asyncAfter(deadline: .now() + (action == "transient" ? 30 : 15)) { [weak self] in
                 guard let self = self, let callback = self.pending.removeValue(forKey: id) else { return }
                 callback(nil, "Simulation request timed out")
                 self.close()

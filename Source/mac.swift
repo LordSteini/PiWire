@@ -36,10 +36,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        Task { @MainActor in
+            do { if try await updates.resumeOnLaunch() { allowClose = true; NSApp.terminate(nil); return } } catch { updates.failed(error) }
+            startApplication()
+        }
+    }
+
+    private func startApplication() {
         let localBuild = Bundle.main.object(forInfoDictionaryKey: "PiWireLocalBuild") as? Bool == true
         defaults.register(defaults: ["language": "system", "autoUpdates": !localBuild, "ignoreUpdates": false,
                                      "updateFailures": 0, "skippedVersion": "", "showGrid": true, "appearance": "light",
-                                     "showSimulationReadings": true, "pythonEditorSize": 12, "pythonWrap": false,
+                                     "accentColor": "", "showSimulationReadings": true, "pythonEditorSize": 12, "pythonWrap": false,
                                      "recoverProjects": true, "startupProject": "blank", "defaultWireColor": "#23323b",
                                      "mcpAccess": "read", "mcpPython": false])
         NSApp.setActivationPolicy(.regular)
@@ -188,6 +195,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         for key in ["partsHidden", "inspectorHidden", "tourSeen", "showGrid", "showSimulationReadings", "pythonWrap", "recoverProjects", "mcpPython"] {
             if let value = changes[key] as? Bool { defaults.set(value, forKey: key) }
         }
+        if let accent = changes["accentColor"] as? String, accent.isEmpty || accent.range(of: #"^#[0-9a-fA-F]{6}$"#, options: .regularExpression) != nil { defaults.set(accent.lowercased(), forKey: "accentColor") }
         if let appearance = changes["appearance"] as? String, ["system", "light", "dark"].contains(appearance) {
             defaults.set(appearance, forKey: "appearance")
             applyAppearance()
@@ -221,7 +229,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             "tourSeen": defaults.bool(forKey: "tourSeen"),
             "showGrid": defaults.bool(forKey: "showGrid"),
             "gridStyle": defaults.string(forKey: "gridStyle") ?? (defaults.bool(forKey: "showGrid") ? "dots" : "none"),
-            "appearance": defaults.string(forKey: "appearance") ?? "light",
+            "appearance": defaults.string(forKey: "appearance") ?? "light", "accentColor": defaults.string(forKey: "accentColor") ?? "",
             "showSimulationReadings": defaults.bool(forKey: "showSimulationReadings"),
             "pythonWrap": defaults.bool(forKey: "pythonWrap"),
             "recoverProjects": defaults.bool(forKey: "recoverProjects"),
@@ -326,6 +334,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             guard size <= 200_000 else { reply(id, error: text("Pythondatei zu groß (max. 200 KB).", "Python file is too large (max. 200 KB).")); return }
             let code = try String(contentsOf: url, encoding: .utf8)
             reply(id, ["text": code, "name": url.lastPathComponent])
+        case "saveTraceCSV":
+            guard let csv = data["text"] as? String, csv.utf8.count <= 8_000_000 else { reply(id, error: "Invalid trace export"); return }
+            guard let destination = await savePanel(data["name"] as? String ?? "measurements", extension: "csv") else { reply(id, false); return }
+            try csv.write(to: destination, atomically: true, encoding: .utf8)
+            reply(id, true)
         case "savePython":
             guard let code = data["text"] as? String, code.utf8.count <= 200_000 else { reply(id, error: "Invalid Python program"); return }
             guard let destination = await savePanel(data["name"] as? String ?? "program", extension: "py") else { reply(id, false); return }
@@ -333,7 +346,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             reply(id, true)
         case "simulation":
             guard let command = data["action"] as? String,
-                  ["status", "start", "stop", "poll", "switch", "reset"].contains(command) else {
+                  ["status", "start", "stop", "poll", "switch", "reset", "transient", "trace_point", "bus", "input"].contains(command) else {
                 reply(id, error: "Invalid simulation action")
                 return
             }
@@ -345,8 +358,28 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         case "checkUpdate":
             reply(id, try await updates.check())
         case "downloadUpdate":
-            try await updates.fetchAsset(data["asset"] as? String ?? "", from: data["tag"] as? String ?? "")
+            do { try await updates.fetchAsset(data["asset"] as? String ?? "", from: data["tag"] as? String ?? "") } catch { updates.failed(error); throw error }
             reply(id, true)
+        case "updateStatus":
+            reply(id, updates.state())
+        case "confirmUpdate":
+            reply(id, try await updates.manager("confirm"))
+        case "updateProject":
+            let url = try recoveryURL().deletingLastPathComponent().appendingPathComponent("update-project.json")
+            if let bytes = try? Data(contentsOf: url), let source = try? JSONSerialization.jsonObject(with: bytes) as? [String: Any] {
+                try? FileManager.default.removeItem(at: url)
+                if let path = source["path"] as? String, let (value, version) = try? fileText(URL(fileURLWithPath: path)) { pendingFile = URL(fileURLWithPath: path); pendingRevision = version; reply(id, ["text": value]) }
+                else if let value = source["text"] as? String { reply(id, ["text": value]) } else { reply(id) }
+            } else { reply(id) }
+        case "restartUpdate":
+            let resume = data["resume"] as? String
+            guard resume == nil || resume!.utf8.count <= 10_000_000 else { throw MCPBridge.error("Invalid restart project") }
+            let url = try recoveryURL().deletingLastPathComponent().appendingPathComponent("update-project.json")
+            try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true)
+            let source: [String: Any] = ["text": resume as Any? ?? NSNull(), "path": file?.path as Any? ?? NSNull()]
+            try JSONSerialization.data(withJSONObject: source).write(to: url, options: .atomic)
+            try await updates.arm(true)
+            reply(id, true); allowClose = true; NSApp.terminate(nil)
         case "showUpdate":
             try updates.showAsset()
             reply(id, true)
@@ -477,6 +510,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             let result = await alert.beginSheetModal(for: window)
             reply(id, result == .alertFirstButtonReturn ? "save" : result == .alertThirdButtonReturn ? "discard" : "cancel")
         case "close":
+            try await updates.arm(false)
             reply(id, true)
             allowClose = true
             NSApp.terminate(nil)

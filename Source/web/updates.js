@@ -58,12 +58,16 @@ let manualCheckCount = 0;
 let manualChecking = false;
 let manualStatus = [];
 let manualRelease = null;
+let updateState={phase:'idle'},updatePoll=null,updateDismissed=false;
 let startupProject = typeof doc === 'undefined' ? null : doc;
 
 function renderManualStatus() {
   $('manualUpdateStatus').textContent = manualStatus.length ? tr(...manualStatus) : '';
   $('checkUpdateNow').disabled = manualChecking;
-  $('manualUpdateDownload').hidden = !manualRelease;
+  const ready=updateState.phase==='ready';
+  $('manualUpdateDownload').hidden = !manualRelease&&!ready;
+  $('manualUpdateDownload').textContent=tr(ready?'Restart now':'Herunterladen');
+  $('manualUpdateDownload').disabled=['downloading','preparing','applying'].includes(updateState.phase);
 }
 
 const settingsChoices = [
@@ -85,6 +89,7 @@ function applyPreferredAppearance() {
 
 function renderSettings() {
   $('languageSetting').value = preferences.language;
+  $('accentColorSetting').value=preferences.accentColor||'#087f70';
   const gridStyle = ['dots', 'tiles', 'none'].includes(preferences.gridStyle)
     ? preferences.gridStyle : preferences.showGrid === false ? 'none' : 'dots';
   const appearance = ['system', 'dark'].includes(preferences.appearance) ? preferences.appearance : 'light';
@@ -148,6 +153,8 @@ const systemAppearance = typeof matchMedia === 'function' ? matchMedia('(prefers
 if (typeof module !== 'undefined') module.exports = {parseVersion, newerVersion, findPackage, latestCompatibleRelease};
 
 if (typeof document !== 'undefined') {
+  $('accentColorSetting').onchange=async()=>{try{await setPreferences({accentColor:$('accentColorSetting').value});renderSettings();}catch(error){toast(error.message);}};
+  $('resetAccent').onclick=async()=>{try{await setPreferences({accentColor:''});renderSettings();}catch(error){toast(error.message);}};
   $('languageSetting').onchange = async () => {
     try {
       await setPreferences({language: $('languageSetting').value});
@@ -196,6 +203,7 @@ if (typeof document !== 'undefined') {
   systemAppearance.addEventListener('change', applyPreferredAppearance);
   $('checkUpdateNow').onclick = checkManually;
   $('manualUpdateDownload').onclick = () => {
+    if(updateState.phase==='ready'){$('settingsDialog').close();restartForUpdate();return;}
     if (!manualRelease) return;
     $('settingsDialog').close();
     downloadUpdate(manualRelease);
@@ -208,10 +216,12 @@ if (typeof document !== 'undefined') {
     restorePanelLayout(initial);
     applyLanguage();
     await restoreStartupProject();
+    await native('confirmUpdate').catch(()=>{});
     if (!initial.tourSeen && startupProject === doc && !undo.length && JSON.stringify(doc) === saved) {
       startTour(true);
       try { await setPreferences({tourSeen:true}); } catch {}
     }
+    pollUpdate();
     await checkForUpdate();
   }).catch(() => {});
 }
@@ -331,36 +341,35 @@ function offerUpdate(release, version, shouldShow) {
         await setPreferences({skippedVersion: version});
         closeUpdatePrompt();
       }],
-      ['Herunterladen', () => downloadUpdate(release), true],
+      ['Update', () => downloadUpdate(release), true],
     ], shouldShow);
 }
 
 async function downloadUpdate(release) {
-  const {tag_name: tag, asset} = release;
-  updatePrompt('Update wird heruntergeladen …', asset, []);
-  try {
-    await native('downloadUpdate', {tag, asset});
-  } catch {
-    updatePrompt('Download fehlgeschlagen.', asset, [
-      ['Abbrechen', closeUpdatePrompt],
-      ['Erneut versuchen', () => downloadUpdate(release), true],
-    ]);
-    return;
-  }
-  const diskImage = preferences.platform === 'mac' && asset.endsWith('.dmg');
-  const instructions = {
-    mac: diskImage ? 'Öffne das DMG, beende PiWire und ziehe die neue App in „Programme“. Bestätige „Ersetzen“, wenn Finder danach fragt. Starte danach die neue App.' :
-      'Entpacke das ZIP-Archiv, beende PiWire und öffne die neue App.',
-    windows: asset.endsWith('.exe')||asset.endsWith('.msi')?'Beende PiWire und führe den heruntergeladenen Installer aus.':'Entpacke das gesamte ZIP-Archiv, beende PiWire und öffne PiWire.exe im neuen Ordner.',
-    linux: asset.endsWith('.deb')?'Beende PiWire und öffne das DEB-Paket mit deiner Softwareverwaltung.':asset.endsWith('.AppImage')?'Beende PiWire und öffne das neue AppImage.':'Entpacke das Archiv, beende PiWire und starte im neuen Ordner ./start-piwire.sh.',
-  };
-  updatePrompt('Update ist bereit', tr(instructions[preferences.platform]), [
-    ['Schließen', closeUpdatePrompt],
-    ['PiWire beenden', async () => {
-      closeUpdatePrompt();
-      await window.requestClose();
-    }],
-    [diskImage ? 'DMG öffnen' : 'Download anzeigen', () => native('showUpdate'), true],
-  ]);
+  closeUpdatePrompt();updateDismissed=false;updateState={phase:'downloading'};paintUpdate();
+  clearTimeout(updatePoll);
+  const task=native('downloadUpdate',{tag:release.tag_name,asset:release.asset});
+  updatePoll=setTimeout(pollUpdate,150);
+  try { await task; }
+  catch(error){updateState={phase:'failed',error:error.message};paintUpdate();}
+  await pollUpdate();
 }
-
+function paintUpdate(){
+  const phase=updateState.phase,busy=['downloading','preparing','applying'].includes(phase),ready=phase==='ready';
+  $('updateBanner').hidden=updateDismissed||!['downloading','preparing','applying','ready','failed'].includes(phase);
+  const labels={downloading:'Downloading update in the background…',preparing:'Preparing update…',applying:'Installing update…',ready:'Update ready. Restart now or keep working.',failed:'Update failed: {0}'};
+  $('updateBannerText').textContent=tr(labels[phase]||'',updateState.error||'');
+  if(phase==='downloading'&&updateState.total)$('updateBannerText').textContent+=' '+Math.floor((updateState.downloaded||0)/updateState.total*100)+'%';
+  $('updateRestart').hidden=!ready;$('updateLater').hidden=busy;
+  renderManualStatus();
+}
+async function pollUpdate(){
+  clearTimeout(updatePoll);
+  try{updateState=await native('updateStatus');paintUpdate();}catch{}
+  updatePoll=setTimeout(pollUpdate,['downloading','preparing','applying'].includes(updateState.phase)?500:5000);
+}
+async function restartForUpdate(){closeUpdatePrompt();await window.requestClose('restartUpdate');}
+if(typeof document!=='undefined'){
+ $('updateRestart').onclick=restartForUpdate;
+ $('updateLater').onclick=()=>{updateDismissed=true;paintUpdate();};
+}

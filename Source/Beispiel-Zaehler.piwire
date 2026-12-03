@@ -1,0 +1,108 @@
+{
+  "version": 2,
+  "title": "Clock and counter",
+  "parts": [
+    {
+      "id": "71fba9ec-b38f-4081-a10d-7daba909212d",
+      "kind": "clock",
+      "name": "Clock generator",
+      "value": "100 Hz",
+      "pins": [
+        "OUT",
+        "GND"
+      ],
+      "x": 300,
+      "y": 300,
+      "rotation": 0,
+      "piPins": [],
+      "parameters": {
+        "delay": 0.002
+      }
+    },
+    {
+      "id": "d3cd387f-4669-4803-a8f6-b9f2df90222b",
+      "kind": "counter",
+      "name": "4-bit counter",
+      "value": "",
+      "pins": [
+        "CLK",
+        "RESET",
+        "Q0",
+        "Q1",
+        "Q2",
+        "Q3"
+      ],
+      "x": 700,
+      "y": 380,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "a54926a2-f726-486b-b884-62008ddb4dc6",
+      "kind": "ground",
+      "name": "Masse",
+      "value": "",
+      "pins": [
+        "GND"
+      ],
+      "x": 500,
+      "y": 600,
+      "rotation": 0,
+      "piPins": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "16943245-2290-4cac-aa68-2eec435de5f9",
+      "a": {
+        "part": "71fba9ec-b38f-4081-a10d-7daba909212d",
+        "pin": "0"
+      },
+      "b": {
+        "part": "d3cd387f-4669-4803-a8f6-b9f2df90222b",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "c6b2ae41-f399-4a92-a662-e9020e905013",
+      "a": {
+        "part": "71fba9ec-b38f-4081-a10d-7daba909212d",
+        "pin": "1"
+      },
+      "b": {
+        "part": "a54926a2-f726-486b-b884-62008ddb4dc6",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "b5bd7743-a7b4-4e95-8a1e-eedeed0a76df",
+      "a": {
+        "part": "d3cd387f-4669-4803-a8f6-b9f2df90222b",
+        "pin": "1"
+      },
+      "b": {
+        "part": "a54926a2-f726-486b-b884-62008ddb4dc6",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": "",
+    "analysis": "transient",
+    "traceOptions": {
+      "duration": 0.05,
+      "samples": 501,
+      "initial": true,
+      "parts": [
+        "d3cd387f-4669-4803-a8f6-b9f2df90222b"
+      ]
+    }
+  }
+}

@@ -139,3 +139,9 @@ assert.deepEqual(updates.latestCompatibleRelease([macPatch, release], 'linux', '
 assert.equal(updates.latestCompatibleRelease([macPatch], 'windows'), null);
 console.log('PASS: platform-specific release selection, AppImage preference and legacy installer compatibility');
 require('./catalog.test.cjs');
+
+require('./tests/trace-data.cjs');
+
+require("./tests/theme.cjs");
+
+require("./tests/update-download.cjs").catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,0 +1,296 @@
+{
+  "version": 2,
+  "title": "Potentiometer and transistor",
+  "parts": [
+    {
+      "id": "75cf92b5-90aa-4feb-a741-4f2015868a35",
+      "kind": "battery",
+      "name": "Battery",
+      "value": "5 V",
+      "pins": [
+        "+",
+        "−"
+      ],
+      "x": 240,
+      "y": 240,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+      "kind": "pot",
+      "name": "Base control",
+      "value": "10 kΩ",
+      "pins": [
+        "1",
+        "2",
+        "W"
+      ],
+      "x": 500,
+      "y": 240,
+      "rotation": 180,
+      "piPins": [],
+      "parameters": {
+        "position": 75
+      }
+    },
+    {
+      "id": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
+      "kind": "resistor",
+      "name": "Base resistor",
+      "value": "10 kΩ",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 760,
+      "y": 400,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
+      "kind": "npn",
+      "name": "Generic NPN",
+      "value": "",
+      "pins": [
+        "B",
+        "C",
+        "E"
+      ],
+      "x": 1020,
+      "y": 400,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
+      "kind": "resistor",
+      "name": "Widerstand",
+      "value": "330 Ω",
+      "pins": [
+        "1",
+        "2"
+      ],
+      "x": 880,
+      "y": 160,
+      "rotation": 0,
+      "piPins": []
+    },
+    {
+      "id": "b960991c-3174-4baa-aa40-c65955d88c36",
+      "kind": "led",
+      "name": "LED",
+      "value": "",
+      "pins": [
+        "A",
+        "K"
+      ],
+      "x": 1120,
+      "y": 160,
+      "rotation": 0,
+      "piPins": [],
+      "color": "#c72b43"
+    }
+  ],
+  "wires": [
+    {
+      "id": "e37866e1-e950-46d1-b487-d9c24bde5f1e",
+      "a": {
+        "part": "75cf92b5-90aa-4feb-a741-4f2015868a35",
+        "pin": "0"
+      },
+      "b": {
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+        "pin": "0"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 160,
+          "y": 240
+        },
+        {
+          "x": 160,
+          "y": 80
+        },
+        {
+          "x": 620,
+          "y": 80
+        },
+        {
+          "x": 620,
+          "y": 240
+        }
+      ]
+    },
+    {
+      "id": "ae275a53-8c21-4d60-bbb6-37a3ae68254e",
+      "a": {
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+        "pin": "0"
+      },
+      "b": {
+        "part": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
+        "pin": "0"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 620,
+          "y": 240
+        },
+        {
+          "x": 620,
+          "y": 80
+        },
+        {
+          "x": 800,
+          "y": 80
+        },
+        {
+          "x": 800,
+          "y": 160
+        }
+      ]
+    },
+    {
+      "id": "f5a1e3c7-ded8-4e73-8b22-a28e2e2f7bcd",
+      "a": {
+        "part": "6d0e689a-1b40-4e79-8196-0aa685dc628b",
+        "pin": "1"
+      },
+      "b": {
+        "part": "b960991c-3174-4baa-aa40-c65955d88c36",
+        "pin": "0"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "51588600-5fe8-432f-b818-865df727fae2",
+      "a": {
+        "part": "b960991c-3174-4baa-aa40-c65955d88c36",
+        "pin": "1"
+      },
+      "b": {
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
+        "pin": "1"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 1220,
+          "y": 160
+        },
+        {
+          "x": 1220,
+          "y": 300
+        },
+        {
+          "x": 1040,
+          "y": 300
+        }
+      ]
+    },
+    {
+      "id": "25b609a0-2430-48a1-826a-b2839f63dd57",
+      "a": {
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+        "pin": "2"
+      },
+      "b": {
+        "part": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
+        "pin": "0"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 500,
+          "y": 400
+        }
+      ]
+    },
+    {
+      "id": "63b8d3ec-e545-4790-b417-710c38720ef3",
+      "a": {
+        "part": "8f6de8d0-7184-4f72-83f6-2b66fd99377c",
+        "pin": "1"
+      },
+      "b": {
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
+        "pin": "0"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": []
+    },
+    {
+      "id": "102c5ba0-e6f9-4a73-ac40-ba16f35a2238",
+      "a": {
+        "part": "75cf92b5-90aa-4feb-a741-4f2015868a35",
+        "pin": "1"
+      },
+      "b": {
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+        "pin": "1"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 320,
+          "y": 240
+        },
+        {
+          "x": 320,
+          "y": 580
+        },
+        {
+          "x": 380,
+          "y": 580
+        },
+        {
+          "x": 380,
+          "y": 240
+        }
+      ]
+    },
+    {
+      "id": "ce37161f-813f-4f95-b010-5817b4aa6d7b",
+      "a": {
+        "part": "3a227d8a-9e72-496a-9f68-b49ce3dde132",
+        "pin": "1"
+      },
+      "b": {
+        "part": "f6d3ca8e-c574-4ca1-94e0-ca59cff584a8",
+        "pin": "2"
+      },
+      "color": "#263238",
+      "manual": true,
+      "bends": [
+        {
+          "x": 380,
+          "y": 240
+        },
+        {
+          "x": 380,
+          "y": 580
+        },
+        {
+          "x": 1040,
+          "y": 580
+        }
+      ]
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": ""
+  }
+}

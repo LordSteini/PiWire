@@ -1,0 +1,90 @@
+const assert=require('node:assert/strict');
+const path=require('node:path');
+const fs=require('node:fs');
+module.exports=async function checkSimulation(page,directory) {
+  fs.mkdirSync(directory,{recursive:true});
+  await page.setViewportSize({width:1600,height:1000});
+  await page.evaluate(()=>{preferences.language='de';applyLanguage();});
+  // The actual New command offers an empty electronics drawing as well as a Pi.
+  await page.locator('#new').evaluate(button=>button.click());
+  await page.locator('#newProjectDialog button[value="circuit"]').click();
+  await page.waitForFunction(()=>doc.parts.length===0);
+  await page.locator('#simulateMode').click();
+  await page.locator('#simulationCircuitExample').selectOption('lamp');await page.locator('#loadCircuitExample').click();
+  await page.waitForFunction(()=>doc.parts.some(p=>p.kind==='lamp')&&simulationMode&&!simulationBusy);
+  assert.equal(await page.locator('#simulationExecution').inputValue(),'dc');
+  assert.equal(await page.locator('#simulationPythonControls').isVisible(),false);
+  assert.equal(await page.locator('#simulationGPIODetails').isVisible(),false);
+  const lamp=await page.evaluate(()=>doc.parts.find(p=>p.kind==='lamp').id);
+  const contact=await page.evaluate(()=>doc.parts.find(p=>p.kind==='switch').id);
+  await page.locator('#simulationStart').click();
+  await page.waitForFunction(()=>simulationState?.active&&simulationState.measurements.some(m=>m.model==='lamp'));
+  assert.equal(await page.evaluate(()=>simulationState.measurements.find(m=>m.model==='lamp').brightness),0);
+  await page.screenshot({path:path.join(directory,'01-battery-lamp-off.png')});
+  await page.locator(`[data-part="${contact}"]`).click();
+  await page.waitForFunction(()=>simulationState.measurements.some(m=>m.model==='lamp'&&m.brightness>.98));
+  const on=await page.evaluate(()=>simulationState.measurements.find(m=>m.model==='lamp'));
+  assert(Math.abs(on.current-6/36.15)<1e-6,'series source and switch resistance included');
+  assert.equal(await page.locator(`[data-part="${lamp}"]`).getAttribute('data-brightness'),String(on.brightness));
+  await page.screenshot({path:path.join(directory,'02-battery-lamp-on.png')});
+  await page.locator(`[data-part="${contact}"]`).press('Space');
+  await page.waitForFunction(()=>simulationState.measurements.find(m=>m.model==='lamp').brightness===0);
+  await page.locator(`[data-part="${contact}"]`).press('Space');
+  await page.waitForFunction(()=>simulationState.measurements.find(m=>m.model==='lamp').brightness>.98);
+  await page.locator('#simulationStop').click();
+  await page.waitForFunction(()=>simulationState?.state==='idle'&&!simulationState.active);
+  assert.deepEqual(await page.evaluate(()=>simulationState.measurements),[]);
+  assert.equal(await page.locator(`[data-part="${contact}"]`).getAttribute('aria-disabled'),'true');
+  assert.equal(await page.locator(`[data-part="${lamp}"]`).getAttribute('data-brightness'),'0');
+
+  await page.locator('#drawingMode').click();
+  await page.evaluate(()=>{const p=C.lampExample();p.parts[0].value='12 V';showProject(p);});
+  await page.locator('#simulateMode').click();await page.locator('#simulationStart').click();
+  await page.waitForFunction(()=>simulationState?.active);
+  await page.evaluate(()=>simulationSwitch(doc.parts.find(p=>p.kind==='switch').id,true));
+  await page.waitForFunction(()=>simulationState.warnings.some(w=>w.code==='lamp-overload'));
+  assert((await page.locator('#simulationWarnings').textContent()).includes('Nennleistung'));
+  await page.screenshot({path:path.join(directory,'03-lamp-overload.png')});
+
+  await page.locator('#simulationStop').click();await page.locator('#drawingMode').click();
+  await page.evaluate(()=>{const p=C.lampExample();p.parts.push(C.make('custom',300,500));showProject(p);});
+  await page.locator('#simulateMode').click();
+  await page.waitForFunction(()=>!simulationBusy);
+  assert.equal(await page.locator('#simulationStart').isEnabled(),false);
+  assert((await page.locator('#simulationCoverage').textContent()).includes('gesperrt'));
+  assert.deepEqual(await page.evaluate(()=>simulationState.measurements),[]);
+  await page.screenshot({path:path.join(directory,'04-missing-model-blocked.png')});
+
+  await page.locator('#drawingMode').click();
+  await page.evaluate(()=>{const p=C.lampExample();p.parts[0].value='bad voltage';showProject(p);});
+  await page.locator('#simulateMode').click();await page.locator('#simulationStart').click();
+  await page.waitForFunction(()=>simulationState?.state==='error'&&!simulationBusy);
+  assert.equal(await page.locator('#simulationError').isVisible(),true);
+  assert((await page.locator('#simulationError').textContent()).includes('bad voltage'));
+  assert(!(await page.locator('#simulationError').textContent()).includes('Error invoking remote method'));
+  assert.deepEqual(await page.evaluate(()=>simulationState.measurements),[]);
+  assert.equal(await page.evaluate(()=>!!simulationState.nodes),false);
+  await page.screenshot({path:path.join(directory,'05-invalid-value-no-readings.png')});
+
+  await page.locator('#simulationReset').click();
+  assert.equal(await page.locator('#simulationError').isVisible(),false);
+  await page.locator('#drawingMode').click();
+  await page.evaluate(()=>showProject(C.lampExample()));await page.locator('#simulateMode').click();
+  await page.locator('#simulationStart').click();
+  await page.waitForFunction(()=>simulationState?.active);
+  // A rejected poll from the stopped session must not overwrite the idle state.
+  await page.evaluate(()=>{
+    clearTimeout(simulationTimer);
+    const original=simulationCall;
+    simulationCall=(action,payload)=>action==='poll'?new Promise((_,reject)=>{window.rejectOldPoll=()=>reject(Error('late poll failure'));window.oldPollStarted=true;}):original(action,payload);
+    window.restoreSimulationCall=()=>{simulationCall=original;};
+    simulationSchedule(simulationEpoch);
+  });
+  await page.waitForFunction(()=>window.oldPollStarted);
+  await page.locator('#simulationStop').click();
+  await page.evaluate(async()=>{window.restoreSimulationCall();window.rejectOldPoll();await new Promise(resolve=>setTimeout(resolve,30));});
+  assert.equal(await page.evaluate(()=>simulationState.state),'idle');
+  assert.equal(await page.locator('#simulationError').isVisible(),false);
+  await page.locator('#drawingMode').click();
+  console.log('PASS: new empty drawing, Pi-free lamp, real switch mouse/keyboard, stop/reset, overload, blocked models, failed calculations and restart');
+};

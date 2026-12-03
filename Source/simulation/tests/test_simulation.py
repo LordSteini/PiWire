@@ -51,8 +51,8 @@ class Electrical(unittest.TestCase):
         self.assertTrue(c.gpio_request(dict(op='configure',pin=23,mode='in',pull='up'))['23'])
         c.switches['button']=True;self.assertFalse(c.solve()['inputs']['23'])
         self.assertFalse(c.solve()['inputs']['23'])
-    def test_overload_persists_and_unsupported(self):
-        c=Circuit(circuit([part('supply','supply',[1,0],'5 V'),part('r','resistor',[1,0],'10 Ω'),part('custom','none',[2,0])],3))
+    def test_overload_persists(self):
+        c=Circuit(circuit([part('supply','supply',[1,0],'5 V'),part('r','resistor',[1,0],'10 Ω')],3))
         first=c.solve()['warnings'];self.assertTrue(any(w['code']=='overload' for w in first))
         self.assertEqual(c.solve()['warnings'],first)
 

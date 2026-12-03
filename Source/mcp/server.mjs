@@ -8,6 +8,7 @@ import C from '../web/core.js';
 import i18n from '../web/i18n.js';
 import Edit from '../web/project-edit.js';
 import Topology from '../web/simulation-core.js';
+import TraceData from '../web/trace-data.js';
 import {Workspace, canonicalWorkspace, conflict} from './workspace.mjs';
 import {PythonHost} from './python.mjs';
 import {LiveEditor} from './live.mjs';
@@ -148,13 +149,21 @@ function createServer(workspace, python, live, version, permissions) {
     };
   });
   tool('project_create', 'Create a new project from a blank, LED or traffic-light template, or save a copy of a project.', {
-    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','led','traffic_light']).optional(),
+    path: file, title: z.string().max(200).optional(), template: z.enum(['blank','circuit','lamp','transistor','rc','motor','logic','bus','adc','led','traffic_light']).optional(),
     source: target.optional(),
   }, async args => {
     if (args.source && args.template) throw Error('Choose a project source or a template');
     let project;
     if (args.source) project = (await readProject(args.source)).project;
     else if (!args.template || args.template === 'blank') project = C.blankProject();
+    else if(args.template==='circuit')project=C.blankProject(false);
+    else if(args.template==='lamp')project=C.lampExample();
+    else if(args.template==='transistor')project=C.transistorExample();
+    else if(args.template==='rc')project=C.rcExample();
+    else if(args.template==='motor')project=C.motorExample();
+    else if(args.template==='logic')project=C.counterExample();
+    else if(args.template==='bus')project=C.busExample();
+    else if(args.template==='adc')project=C.adcExample();
     else {
       const fixture = args.template === 'led' ? 'Beispiel-LED.piwire' : 'Beispiel-Ampel.piwire';
       project = C.importDoc(parses(await readFile(new URL('../' + fixture, import.meta.url), 'utf8')));
@@ -226,6 +235,35 @@ function createServer(workspace, python, live, version, permissions) {
   }
   const statusTarget = {target};
   tool('simulation_runtime', 'Check the bundled GPIO and ngspice runtime.', {}, () => python.request('status'));
+  const traceOptions=z.object({duration:z.number().finite().min(1e-9).max(1000).optional(),samples:z.number().int().min(2).max(2001).optional(),initial:z.boolean().optional(),parts:z.array(id).min(1).max(8).optional(),switches:z.record(z.string(),z.boolean()).optional()}).strict();
+  const busRequest=z.object({protocol:z.enum(['i2c','spi','uart']),operation:z.enum(['init','transfer','available','purge']).optional(),bus:z.number().int().min(0).max(1).optional(),device:z.number().int().min(0).max(1).optional(),address:z.number().int().min(8).max(119).optional(),write:z.array(z.number().int().min(0).max(255)).max(2048).optional(),read:z.number().int().min(0).max(2048).optional(),mode:z.number().int().min(0).max(3).optional(),speed:z.number().finite().min(1).max(50000000).optional()}).strict();
+  tool('simulation_bus','Execute a functional I2C/SPI/UART transaction against a powered and correctly wired module in an active DC/Python session. This does not emulate serial bit timing.',{...statusTarget,request:busRequest},args=>serial(async()=>{
+    if(args.target.document)return live.request(args.target.document,'simulation_bus',args.request);
+    const run=running.get(args.target.path);if(!run)throw Error('Start a live simulation first');
+    const result=await run.host.request('bus',args.request);run.snapshot=await run.host.request('poll');return {result,revision:run.revision};
+  }),true,true);
+  tool('simulation_input','Change a whitelisted environment input in the active DC/Python run only; the saved project is unchanged. Sensor conversion intervals still apply.',{...statusTarget,part:id,parameter:z.enum(['position','temperature','illuminance','outputVoltage']),value:z.number().finite()},args=>serial(async()=>{
+    const request={part:args.part,parameter:args.parameter,value:args.value};
+    if(args.target.document)return live.request(args.target.document,'simulation_input',request);
+    const run=running.get(args.target.path);if(!run)throw Error('Start a live simulation first');
+    run.snapshot=await run.host.request('input',request);return {...run.snapshot,revision:run.revision};
+  }),true,true);
+  tool('simulation_trace_csv','Return full-precision sampled measurements as CSV with SI units, component names and IDs. Requires a calculated native time-domain trace.',statusTarget,args=>serial(async()=>{
+    if(args.target.document)return live.request(args.target.document,'simulation_trace_csv');
+    const run=running.get(args.target.path);if(!run?.trace)throw Error('Calculate a time-domain run first');
+    return {csv:TraceData.csv(run.trace),revision:run.revision};
+  }));
+  tool('simulation_transient','Calculate a finite native ngspice time-domain trace without executing Python. Explicit initial values are used by default. Choose 1–8 measured parts and inspect any sample with simulation_trace_point.',{...statusTarget,revision:rev,options:traceOptions.optional()},args=>serial(async()=>{
+    if(args.target.document)return live.request(args.target.document,'simulation_transient',{revision:args.revision,options:args.options});
+    const data=await readProject(args.target);if(data.revision!==args.revision)throw conflict();
+    const previous=running.get(data.path);
+    if(!previous&&running.size>=8)throw Error('Stop one of the simulations before starting another');
+    const host=previous?.host??new PythonHost(workspace.root);running.delete(data.path);
+    try{
+      const snapshot=await host.request('transient',{circuit:Topology.compile(data.project),options:args.options??data.project.simulation?.traceOptions??{}});
+      running.set(data.path,{host,snapshot,trace:snapshot.trace,project:data.project,revision:data.revision});return {...snapshot,revision:data.revision};
+    }catch(error){await host.close();throw error;}
+  }),true,true);
   tool('simulation_start', 'Explicitly run the selected project in DC-only or Python mode. In Python mode use embedded code, or a .py file in the workspace.', {
     ...statusTarget, revision: rev, mode: z.enum(['dc','python']), program: file.optional(),
   }, args => serial(async () => {
@@ -257,6 +295,7 @@ function createServer(workspace, python, live, version, permissions) {
   }), true, true);
 
   for (const [command, description, extra, writes] of [
+    ['trace_point','Inspect all component readings and GPIO at a previously calculated time-domain sample.',{index:z.number().int().min(0).max(2000)},true],
     ['poll', 'Read the latest simulation measurements, GPIO, warnings, console and Python error state.', {}, false],
     ['switch', 'Set a simulated switch or button closed or open. For a momentary button, call again with closed=false to release it.', {part: id, closed: z.boolean()}, true],
     ['stop', 'Stop the simulation and reset its GPIO and switches.', {}, true],
@@ -265,10 +304,10 @@ function createServer(workspace, python, live, version, permissions) {
     if (args.target.document) return live.request(args.target.document, 'simulation_' + command, args);
     const run = running.get(args.target.path);
     if (!run) {
-      if (command === 'switch') throw Error('Start the simulation first');
+      if (['switch','trace_point'].includes(command)) throw Error('Start the simulation first');
       return idle();
     }
-    const snapshot = await run.host.request(command, command === 'switch' ? {part: args.part, closed: args.closed} : {});
+    const snapshot = await run.host.request(command, command === 'switch' ? {part: args.part, closed: args.closed} : command==='trace_point'?{index:args.index}:{});
     run.snapshot = snapshot;
     if (command === 'reset' || command === 'stop') {
       running.delete(args.target.path);

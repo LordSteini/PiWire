@@ -12,16 +12,17 @@ let diagramPalette;
 
 function setEditorAppearance(appearance) {
   const root = document.documentElement;
-  if (root.dataset.appearance === appearance) return;
+
   root.dataset.appearance = appearance;
-  if (appearance === 'dark') {
+  PiWireTheme.apply(root,preferences?.accentColor,appearance==='dark');
+  if (appearance === 'dark'||preferences?.accentColor) {
     const style = getComputedStyle(root);
     diagramPalette = {
       ink: style.getPropertyValue('--diagram-ink').trim(),
       part: style.getPropertyValue('--diagram-part').trim(),
       selected: style.getPropertyValue('--diagram-selected').trim(),
       accent: style.getPropertyValue('--diagram-accent').trim(),
-      displayColor: C.darkCanvasColors(style.getPropertyValue('--canvas-color').trim()),
+      displayColor: appearance==='dark'?C.darkCanvasColors(style.getPropertyValue('--canvas-color').trim()):undefined,
     };
   } else {
     diagramPalette = undefined;
@@ -54,7 +55,7 @@ function palette() {
   const groups = C.categories.filter(group=>!category||group.id===category).map(group=>{
     const items=C.catalog.filter(item=>item.category===group.id&&matches([tr(item.name),window.piWireSearchText(item.name),item.kind,tr(group.name),...item.pins].join(' ')));
     const buttons=items.map(item=>{
-      const status=item.simulation.status==='dc'?'DC':item.simulation.status==='assignable'?tr('Model selectable'):tr('Drawing only');
+      const status=item.simulation.status==='dc'?'DC':item.simulation.status==='protocol'?tr('Functional bus model — Python API, no bit-level timing'):item.simulation.status==='assignable'?tr('Model selectable'):tr('Drawing only');
       return `<button class="part-button" data-kind="${item.kind}" title="${C.esc(status)}">${C.icon(item.kind)}<span>${C.esc(tr(item.name))}<small>${C.esc(status)}</small></span></button>`;
     });
     if(group.id==='custom')symbolLibrary.forEach((symbol,index)=>{
@@ -106,12 +107,12 @@ function inspect() {
   $('partValueTitle').textContent=tr(item.valueLabel);
   $('partValueUnit').textContent=item.unit?tr('Unit: {0}; SI prefixes are accepted.',item.unit):'';
   $('componentCategory').textContent=tr(C.categories.find(group=>group.id===item.category).name);
-  $('componentSupport').textContent=tr(info.status==='dc'?'DC model available':'Drawing only — not simulated');
+  $('componentSupport').textContent=tr(info.status==='dc'?'DC model available':info.status==='protocol'?'Functional bus model — Python API, no bit-level timing':'Drawing only — not simulated');
   $('componentSupport').dataset.support=info.status;
   $('componentStandard').textContent=tr(item.standard.style==='functional-block'?'Functional block; not an individual IEC symbol.':'IEC-style symbol; exact standard reference not verified.');
   const values=C.parametersFor(part);
-  $('componentParameters').innerHTML=item.parameters.map(spec=>`<label><span>${C.esc(tr(spec.label))}${spec.unit?' ('+C.esc(spec.unit)+')':''}</span><input type="number" step="any" min="${spec.min}" max="${spec.max}" data-parameter="${spec.key}" value="${values[spec.key]}" required></label>`).join('');
-  $('parameterNote').hidden=!item.parameters.length;
+  $('componentParameters').innerHTML=item.parameters.map(spec=>`<label><span>${C.esc(tr(spec.label))}${spec.unit?' ('+C.esc(spec.unit)+')':''}</span><input type="number" step="${spec.integer?1:"any"}" min="${spec.min}" max="${spec.max}" data-parameter="${spec.key}" value="${values[spec.key]}" required></label>`).join('');
+  $('parameterNote').hidden=!item.parameters.some(spec=>!spec.simulated);
   const raspberry = part.kind === 'pi';
   const editablePins = !part.symbol && C.moduleKind(part.kind);
   $('partName').value = part.name;
@@ -500,6 +501,9 @@ function scheduleRecovery() {
 
 async function restoreStartupProject() {
   try {
+    const updated=await native('updateProject').catch(()=>null);
+    if(updated?.text&&doc===startupProject&&!dirtyState){await native('opened');showProject(C.importDoc(JSON.parse(updated.text)));return;}
+
     const recovery = preferences.recoverProjects !== false && await native('recoveryRead').catch(error => {
       toast(error.message);
       return null;
@@ -558,8 +562,13 @@ function showProject(project, clean = true) {
 
 $('new').onclick = () => projectAction(async () => {
   if (!await mayDiscard()) return;
+  const dialog=$('newProjectDialog');
+  const choice=await new Promise(resolve=>{
+    dialog.returnValue='cancel';dialog.addEventListener('close',()=>resolve(dialog.returnValue),{once:true});dialog.showModal();
+  });
+  if(!['pi','circuit'].includes(choice))return;
   await native('reset');
-  showProject(C.blankProject());
+  showProject(C.blankProject(choice==='pi'));
 });
 $('open').onclick = () => projectAction(async () => {
   const source = await native('open');
@@ -588,12 +597,12 @@ async function exportFile(type){try{let svg=C.svg(doc,{printing:true});let r=awa
 $('exportPDF').onclick=()=>exportFile('pdf');$('exportSVG').onclick=()=>exportFile('svg');$('fit').onclick=fit;$('zoomIn').onclick=()=>zoom(.85);$('zoomOut').onclick=()=>zoom(1.15);$('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();
 window.onkeydown=e=>{if(tourPreview){if(e.key==='Escape'){e.preventDefault();finishTour()}return;}if(document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;if(e.metaKey||e.ctrlKey){let k=e.key.toLowerCase();if (['c','v'].includes(k) && window.componentClipboard(k==='c'?'copyComponent':'pasteComponent')) e.preventDefault();
 if(['s','z','d','o','n'].includes(k)){e.preventDefault();if(k==='s')$(e.shiftKey?'saveAs':'save').click();if(k==='z')e.shiftKey?redoAction():undoAction();if(k==='d')duplicate();if(k==='o')$('open').click();if(k==='n')$('new').click();}}else if(e.key==='F2'){e.preventDefault();renameProjectOrPart(doc.parts.find(p=>p.id===selected))}else if(e.key==='Escape'){cancelWire()}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove()}else if(e.key.toLowerCase()==='r')rotate()};
-window.requestClose = async () => {
+window.requestClose = async (action='close') => {
   try {
     if (tourPreview) finishTour();
     if (!await mayDiscard()) return;
     await writeRecovery(null);
-    await native('close');
+    await native(action,{resume:action==='restartUpdate'&&JSON.stringify(doc)===saved?JSON.stringify(doc):null});
   } catch (error) {
     toast(error.message);
   }

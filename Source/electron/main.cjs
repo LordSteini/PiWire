@@ -113,6 +113,7 @@ function buildMenus() {
 }
 
 app.whenReady().then(async () => {
+  if(await updates.resumeOnLaunch()){app.exit(0);return;}
   nativeTheme.themeSource = preferences().appearance;
   win = new BrowserWindow({
     width: 1360,
@@ -179,6 +180,13 @@ case 'openPython': {
   if((await fs.stat(location)).size>200000)throw Error(label('Pythondatei zu groß (max. 200 KB).','Python file is too large (max. 200 KB).'));
   return {text:await fs.readFile(location,'utf8'),name:path.basename(location)};
 }
+case 'saveTraceCSV': {
+  if(typeof data.text!=='string'||Buffer.byteLength(data.text)>8_000_000)throw Error('Invalid trace export');
+  const target=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name||'measurements')+'.csv',filters:[{name:'CSV',extensions:['csv']}]});
+  if(target.canceled)return false;
+  const temporary=target.filePath+'.tmp-'+process.pid;
+  await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
+}
 case 'savePython': {
   if(typeof data.text!=='string'||Buffer.byteLength(data.text)>200000)throw Error('Invalid Python program');
   const target=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name||'program')+'.py',filters:[{name:'Python',extensions:['py']}]});
@@ -187,7 +195,7 @@ case 'savePython': {
   await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
 }
 case 'simulation': {
-  if (!['status','start','stop','poll','switch','reset'].includes(data.action)) throw Error('Invalid simulation action');
+  if (!['status','start','stop','poll','switch','reset','transient','trace_point','bus','input'].includes(data.action)) throw Error('Invalid simulation action');
   return simulation.request(data.action, data.payload || {});
 }
 case 'copyComponent': {
@@ -238,6 +246,18 @@ case 'preferences': {
 case 'checkUpdate': return updates.check();
 case 'downloadUpdate': return updates.fetchAsset(data.asset, data.tag);
 case 'showUpdate': return updates.showAsset();
+case 'confirmUpdate': return updates.confirm();
+case 'updateProject': {
+  try {const source=JSON.parse(await fs.readFile(sessionPath('update-project.json'),'utf8'));await fs.rm(sessionPath('update-project.json'),{force:true});
+    if(source.path){try{return await stageProject(source.path);}catch{}}
+    return typeof source.text==='string'?{text:source.text}:null;
+  }catch{return null;}
+}
+case 'updateStatus': {const state=await updates.status();return {phase:state.phase,version:state.version,error:state.error,downloaded:state.downloaded,total:state.total};}
+case 'restartUpdate': {
+  if(data.resume!==null&&(typeof data.resume!=='string'||Buffer.byteLength(data.resume)>10_000_000))throw Error('Invalid restart project');
+  await writeSession('update-project.json',JSON.stringify({path:file,text:data.resume}));
+  await updates.arm(true);allowClose=true;win.close();return true;}
 
 case 'dirty':
   if (process.platform === 'darwin') win.setDocumentEdited(!!data.dirty);
@@ -309,7 +329,7 @@ case 'save': {
 }
 case'confirm':{let r=await dialog.showMessageBox(win,{type:'question',message:String(data.message||label('Fortfahren?', 'Continue?')),detail:String(data.detail||''),buttons:[label('Fortfahren', 'Continue'),label('Abbrechen', 'Cancel')],cancelId:1,defaultId:1});return r.response===0;}
 case'unsaved':{let r=await dialog.showMessageBox(win,{type:'question',message:label('Änderungen speichern?', 'Save changes?'),detail:label('Dieses Projekt enthält ungespeicherte Änderungen.', 'This project has unsaved changes.'),buttons:[label('Speichern', 'Save'),label('Abbrechen', 'Cancel'),label('Verwerfen', 'Discard')],cancelId:1,defaultId:0});return['save','cancel','discard'][r.response];}
-case'close':allowClose=true;win.close();return true;
+case'close':await updates.arm(false);allowClose=true;win.close();return true;
 case'export':{if(!['svg','pdf'].includes(data.type)||typeof data.svg!=='string'||data.svg.length>20_000_000)throw Error(label('Ungültiger Export.', 'Invalid export.'));let r=await dialog.showSaveDialog(win,{defaultPath:safeName(data.title)+'.'+data.type,filters:[{name:data.type.toUpperCase(),extensions:[data.type]}]});if(r.canceled)return false;if(data.type==='svg'){await fs.writeFile(r.filePath,data.svg);return true;}let print=new BrowserWindow({show:false,webPreferences:{contextIsolation:true,nodeIntegration:false,sandbox:true}});try{let html=`<!doctype html><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'"><style>@page{size:A4;margin:0}html,body{margin:0;width:210mm;height:297mm;background:white}body{display:flex;align-items:center;justify-content:center}svg{width:190mm;height:277mm}</style>${data.svg}`;await print.loadURL('data:text/html;charset=utf-8,'+encodeURIComponent(html));let pdf=await print.webContents.printToPDF({pageSize:'A4',printBackground:true,preferCSSPageSize:true,margins:{top:0,bottom:0,left:0,right:0}});await fs.writeFile(r.filePath,pdf);return true;}finally{print.destroy();}}
 default:throw Error(label('Unbekannte Aktion.', 'Unknown action.'));}});
 

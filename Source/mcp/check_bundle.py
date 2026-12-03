@@ -150,8 +150,77 @@ def check(base):
 
             image(target)
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'dc'})
-            assert mcp.call('simulation_poll', target)['state'] == 'completed'
+            assert mcp.call('simulation_poll', target)['active'] is True
             mcp.call('simulation_stop', target)
+            lamp_target={'target':{'path':'Lamp.piwire'}}
+            mcp.call('project_create',{'path':'Lamp.piwire','template':'lamp'})
+            lamp=mcp.call('project_read',lamp_target)
+            lamp_revision=lamp['revision']
+            contact=next(p for p in lamp['project']['parts'] if p['kind']=='switch')
+            off=mcp.call('simulation_start',{**lamp_target,'revision':lamp_revision,'mode':'dc'})
+            assert off['active'] and off['gpio']==[] and off['measurements'][-1]['brightness']==0
+            before_lamp=image({**lamp_target,'simulation':True})
+            on=mcp.call('simulation_switch',{**lamp_target,'part':contact['id'],'closed':True})
+            assert on['measurements'][-1]['brightness']>.98
+            assert abs(on['measurements'][-1]['current']-6/36.15)<1e-6
+            assert image({**lamp_target,'simulation':True})!=before_lamp
+            mcp.call('simulation_stop',lamp_target)
+            assert mcp.call('simulation_poll',lamp_target)['measurements']==[]
+            unsupported=mcp.call('project_apply',{**lamp_target,'revision':lamp_revision,'operations':[{'op':'add_part','kind':'custom','x':0,'y':0}]})
+            mcp.call('simulation_start',{**lamp_target,'revision':unsupported['revision'],'mode':'dc'},error='No simulation model')
+            mcp.call('render',{**lamp_target,'simulation':True},error='Start a simulation')
+            print('PASS: packaged Pi-free lamp, active DC session, current/brightness, stop and blocked partial simulation')
+            transistor_target={'target':{'path':'Transistor.piwire'}}
+            mcp.call('project_create',{'path':'Transistor.piwire','template':'transistor'})
+            transistor=mcp.call('project_read',transistor_target)
+            tstate=mcp.call('simulation_start',{**transistor_target,'revision':transistor['revision'],'mode':'dc'})
+            q=next(m for m in tstate['measurements'] if m['model']=='npn')
+            assert q['currentTerminal']=='C' and q['voltageTerminals']==['C','E']
+            assert len(q['terminals'])==3 and q['current']>.001
+            image({**transistor_target,'simulation':True})
+            mcp.call('simulation_stop',transistor_target)
+            print('PASS: packaged transistor template, multi-terminal currents and rendered simulation')
+            rc_target={'target':{'path':'RC.piwire'}}
+            mcp.call('project_create',{'path':'RC.piwire','template':'rc'})
+            rc=mcp.call('project_read',rc_target);cap=next(p['id'] for p in rc['project']['parts'] if p['kind']=='capacitor')
+            tstate=mcp.call('simulation_transient',{**rc_target,'revision':rc['revision'],'options':{'duration':.05,'samples':101,'parts':[cap]}})
+            assert tstate['state']=='completed' and not tstate['active']
+            assert tstate['trace']['series'][0]['voltage'][-1]>4.9
+            early=mcp.call('simulation_trace_point',{**rc_target,'index':20})
+            assert abs(next(m['voltage'] for m in early['measurements'] if m['id']==cap)-3.1605)<.001
+            csv=mcp.call('simulation_trace_csv',rc_target)['csv']
+            rows=csv.strip().split('\r\n');assert len(rows)==102 and 'voltage [V]' in rows[0]
+            assert abs(float(rows[21].split(',')[1])-3.1605)<.001
+            image({**rc_target,'simulation':True});mcp.call('simulation_stop',rc_target)
+            mcp.call('simulation_trace_csv',rc_target,error='Calculate a time-domain run first')
+            mcp.call('simulation_trace_point',{**rc_target,'index':20},error='Start the simulation')
+            print('PASS: packaged native time-domain trace, cursor, measured render and stop cleanup')
+            bus_target={'target':{'path':'Bus.piwire'}}
+            mcp.call('project_create',{'path':'Bus.piwire','template':'bus'})
+            bus=mcp.call('project_read',bus_target)
+            mcp.call('simulation_start',{**bus_target,'revision':bus['revision'],'mode':'dc'})
+            before_bus=image({**bus_target,'simulation':True})
+            response=mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x48,'write':[0],'read':2}})
+            assert response['result']==[25,0],response
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x3C,'write':[0,0xAF]}})
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x3C,'write':[0x40,255]}})
+            display=next(m['device']['display'] for m in mcp.call('simulation_poll',bus_target)['measurements'] if m['model']=='oled')
+            assert any(display) and image({**bus_target,'simulation':True})!=before_bus
+            mcp.call('simulation_stop',bus_target)
+            mcp.call('simulation_bus',{**bus_target,'request':{'protocol':'i2c','address':0x48,'read':2}},error='Start a live simulation')
+            print('PASS: packaged functional I2C transactions, temperature registers, OLED rendering and stop cleanup')
+            adc_target={'target':{'path':'ADC.piwire'}}
+            mcp.call('project_create',{'path':'ADC.piwire','template':'adc'});adc=mcp.call('project_read',adc_target)
+            pot=next(p['id'] for p in adc['project']['parts'] if p['kind']=='pot')
+            mcp.call('simulation_start',{**adc_target,'revision':adc['revision'],'mode':'dc'})
+            mcp.call('simulation_bus',{**adc_target,'request':{'protocol':'spi','operation':'init','bus':0,'device':0}})
+            changed=mcp.call('simulation_input',{**adc_target,'part':pot,'parameter':'position','value':100})
+            assert changed['inputs'][pot]['position']==100
+            sample=mcp.call('simulation_bus',{**adc_target,'request':{'protocol':'spi','write':[1,128,0]}})
+            assert sample['result']==[0,0,0],sample
+            assert mcp.call('project_read',adc_target)['revision']==adc['revision']
+            mcp.call('simulation_stop',adc_target)
+            print('PASS: measured CSV and ephemeral live ADC input through packaged MCP')
             mcp.call('simulation_start', {**target, 'revision': revision, 'mode': 'python', 'program': 'program.py'})
 
             def wait(predicate):

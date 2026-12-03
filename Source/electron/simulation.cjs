@@ -41,7 +41,7 @@ class SimulationHost {
     }
     return new Promise((resolve,reject)=>{
       const id=++this.serial;
-      const timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('Simulation request timed out'));this.close();},15000);
+      const timeout=setTimeout(()=>{this.pending.delete(id);reject(Error('Simulation request timed out'));this.close();},action==='transient'?30000:15000);
       this.pending.set(id,{resolve,reject,timeout});
       this.process.stdin.write(JSON.stringify({id,action,data})+'\n');
     });

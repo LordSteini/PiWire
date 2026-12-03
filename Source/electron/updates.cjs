@@ -3,6 +3,8 @@ const fs = require('node:fs/promises');
 const path = require('node:path');
 const {createHash, randomUUID} = require('node:crypto');
 
+const runtime=require('./update-runtime.cjs');
+let activity=null;
 const repository = 'LordSteini/PiWire';
 const github = 'https://github.com/' + repository;
 const api = 'https://api.github.com/repos/' + repository + '/releases?per_page=100';
@@ -36,9 +38,11 @@ async function fetchAsset(name, tag) {
   if (downloading || !asset || !filename.test(name)) {
     throw new Error('Invalid release asset');
   }
-  downloading = true;
+  if(runtime.kind()==='unsupported')throw Error('Use an installed DEB or AppImage for in-place updates');
+  if(!asset.digest||!/^sha256:[0-9a-f]{64}$/i.test(asset.digest))throw Error('This release has no verified checksum for an in-place update');
+  downloading = true;activity={phase:'downloading',version:tag.replace(/^v/,''),downloaded:0,total:asset.size};
   download = undefined;
-  const directory = path.join(app.getPath('downloads'), 'PiWire Updates');
+  const directory = path.join(runtime.root(),'downloads');
   const target = path.join(directory, name);
   const temporary = target + '.' + randomUUID() + '.part';
   try {
@@ -57,7 +61,7 @@ async function fetchAsset(name, tag) {
     let length = 0;
     try {
       for await (const chunk of response.body) {
-        length += chunk.byteLength;
+        length += chunk.byteLength;activity.downloaded=length;
         if (length > asset.size) throw new Error('Invalid download size');
         hash.update(chunk);
         await file.writeFile(chunk);
@@ -71,8 +75,10 @@ async function fetchAsset(name, tag) {
     }
     await fs.rename(temporary, target);
     if(process.platform==='linux'&&name.endsWith('.AppImage'))await fs.chmod(target,0o755);
-    download = target;
-  } finally {
+    download = target;activity={phase:'preparing',version:tag.replace(/^v/,'')};
+    await runtime.request('prepare',{package:target,sha256:asset.digest.slice(7).toLowerCase(),version:tag.replace(/^v/,'')});
+    activity=null;
+  } catch(error){activity={phase:'failed',error:error.message};throw error;} finally {
     downloading = false;
     await fs.rm(temporary, {force: true});
   }
@@ -83,5 +89,5 @@ function showAsset() {
   shell.showItemInFolder(download);
 }
 
-module.exports = {check, fetchAsset, showAsset};
+module.exports = {check,fetchAsset,showAsset,status:async()=>activity||await runtime.status(),arm:runtime.arm,resumeOnLaunch:runtime.resume,confirm:()=>runtime.request('confirm')};
 

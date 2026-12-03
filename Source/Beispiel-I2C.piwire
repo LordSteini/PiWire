@@ -1,0 +1,183 @@
+{
+  "version": 2,
+  "title": "Temperature and OLED over I²C",
+  "parts": [
+    {
+      "id": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+      "kind": "pi",
+      "name": "Raspberry Pi",
+      "value": "40-Pin-Header",
+      "pins": [],
+      "x": 220,
+      "y": 380,
+      "rotation": 0,
+      "piPins": [
+        1,
+        3,
+        5,
+        6
+      ]
+    },
+    {
+      "id": "fc155cf5-b097-40da-9efa-508f89afe071",
+      "kind": "tempSensor",
+      "name": "Temperature sensor (TMP102)",
+      "value": "",
+      "pins": [
+        "VCC",
+        "GND",
+        "SDA",
+        "SCL",
+        "ALERT",
+        "ADD0"
+      ],
+      "x": 650,
+      "y": 260,
+      "rotation": 0,
+      "piPins": [],
+      "parameters": {
+        "temperature": 25
+      }
+    },
+    {
+      "id": "bd0eee91-091b-40ed-bb74-492125a3978d",
+      "kind": "oled",
+      "name": "OLED module (SSD1306 I²C)",
+      "value": "128 × 64",
+      "pins": [
+        "VCC",
+        "GND",
+        "SDA",
+        "SCL"
+      ],
+      "x": 1000,
+      "y": 500,
+      "rotation": 0,
+      "piPins": []
+    }
+  ],
+  "wires": [
+    {
+      "id": "3896265c-4c2e-4848-8040-8a5af8d20d3a",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "1"
+      },
+      "b": {
+        "part": "fc155cf5-b097-40da-9efa-508f89afe071",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "96a0f68c-27f5-405e-a0a1-5efc8f1cb649",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "6"
+      },
+      "b": {
+        "part": "fc155cf5-b097-40da-9efa-508f89afe071",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "12bcb5d4-5390-43e0-be8e-4371043326e6",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "3"
+      },
+      "b": {
+        "part": "fc155cf5-b097-40da-9efa-508f89afe071",
+        "pin": "2"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "d75b9d43-a0c8-493d-ac3b-5a8d07e170b4",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "5"
+      },
+      "b": {
+        "part": "fc155cf5-b097-40da-9efa-508f89afe071",
+        "pin": "3"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "4acd98f7-b76b-45a7-9bbd-aad4f8aabcc0",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "1"
+      },
+      "b": {
+        "part": "bd0eee91-091b-40ed-bb74-492125a3978d",
+        "pin": "0"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "579bbba6-9aae-448d-a3dc-1dc17fa64f62",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "6"
+      },
+      "b": {
+        "part": "bd0eee91-091b-40ed-bb74-492125a3978d",
+        "pin": "1"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "1a15502b-1d8c-48ab-8fc7-a8910c759757",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "3"
+      },
+      "b": {
+        "part": "bd0eee91-091b-40ed-bb74-492125a3978d",
+        "pin": "2"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "e08263c4-7858-45a9-b7ef-d399dfd8e91e",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "5"
+      },
+      "b": {
+        "part": "bd0eee91-091b-40ed-bb74-492125a3978d",
+        "pin": "3"
+      },
+      "color": "#23323b",
+      "bends": []
+    },
+    {
+      "id": "ef5a36b0-32ab-4110-978e-a5b2d4b04066",
+      "a": {
+        "part": "8806c092-4d30-4c2a-a1f5-31d9f9c51338",
+        "pin": "6"
+      },
+      "b": {
+        "part": "fc155cf5-b097-40da-9efa-508f89afe071",
+        "pin": "5"
+      },
+      "color": "#23323b",
+      "bends": []
+    }
+  ],
+  "simulation": {
+    "version": 1,
+    "code": "from smbus2 import SMBus, i2c_msg\nfrom time import sleep\n\nwith SMBus(1) as bus:\n    sleep(0.05)\n    raw = bus.read_i2c_block_data(0x48, 0, 2)\n    value = int.from_bytes(bytes(raw), 'big', signed=True) / 256\n    print('Temperature:', value, 'C')\n    bus.i2c_rdwr(i2c_msg.write(0x3c, [0, 0x20, 0, 0x21, 0, 127, 0x22, 0, 7, 0xaf]))\n    image = [0] * 1024\n    font = {'P':[127,9,9,9,6], 'I':[0,65,127,65,0], 'W':[63,64,56,64,63], 'R':[127,9,25,41,70], 'E':[127,73,73,73,65]}\n    for index, letter in enumerate('PIWIRE'):\n        for column, bits in enumerate(font[letter]):\n            for row in range(7):\n                if bits & (1 << row):\n                    for dx in range(2):\n                        for dy in range(2):\n                            x, y = 25 + index*12 + column*2 + dx, 20 + row*2 + dy\n                            image[(y//8)*128+x] |= 1 << (y%8)\n    bus.i2c_rdwr(i2c_msg.write(0x3c, [0x40] + image))\n    print('OLED: PIWIRE')\n",
+    "analysis": "python"
+  }
+}

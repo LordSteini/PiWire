@@ -86,4 +86,20 @@ Switch to **Simulation** to run Python against your circuit, open/save Python fi
 
 ## Component catalog
 
-The palette now contains 96 templates in ten categories. Use the category filter or search by English/German name, type or terminal label. The inspector shows current simulation support and validated additional properties. These additional values are saved with the drawing and do not yet affect simulation. See the [complete catalog and compatibility notes](component-catalog.md).
+The palette now contains 96 templates in ten categories. Use the category filter or search by English/German name, type or terminal label. The inspector shows current simulation support and validated additional properties. These additional values are saved with the drawing. Active parameters affect their electrical or functional models in the applicable mode. See the [complete catalog and compatibility notes](component-catalog.md).
+
+## Electronics simulation
+
+Choose **New circuit → Empty circuit** for a drawing without a Pi header. In Simulation, load the battery–switch–lamp example and select **Circuit only**. No Python or ground symbol is required. The panel identifies automatic voltage references. Lamp rated voltage and power drive a simplified resistive model. Unsupported components and directly shorted sources block calculation; errors, Stop and Reset clear old measurements. See [simulation behavior and model limits](simulation.md).
+
+### Additional DC models
+
+Load the potentiometer–transistor example in Simulation. To change the LED current, return to Draw, select the potentiometer, edit **Wiper position**, apply and start again. Expand a multi-terminal component in Measurements to inspect terminal currents. Semiconductor labels do not select manufacturer data. [Model definitions](dc-models.md).
+
+### Time domain and functional modules
+
+Choose the RC, motor or clock/counter circuit example and Run in Time domain. Select a quantity and move the plot cursor to inspect all components at that instant. The I²C temperature/OLED and SPI ADC examples run real Python against powered, wired functional module models. [Full model and API contracts](simulation-completion.md). Python and finite time-domain runs are separate.
+
+Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](simulation-workflow.md).
+
+Settings → General offers a custom accent colour with default reset. Update downloads run in the background and offer Restart now or Later. [Supported in-place update packages and requirements](in-place-updates.md).

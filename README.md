@@ -29,7 +29,7 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 ## Features
 
 - **Coding agents.** Use the bundled local MCP server to edit projects, inspect previews, run simulations and share an open editor with Codex, Claude Code or another MCP client. [Setup and tools](docs/mcp.md)
-- **Offline simulation.** Switch between Draw and Simulation, run Python with GPIO Zero or the RPi.GPIO adapter, and interact with buttons and switches. Python and ngspice are included.
+- **Offline simulation.** Switch between Draw and Simulation, run a DC circuit without a Pi or Python, or run Python with GPIO Zero or the RPi.GPIO adapter, and interact with buttons and switches. Python and ngspice are included.
 - **Live electrical readings.** Inspect GPIO states and component voltage, current and power, with basic overload warnings. Open/save Python files or keep code inside the project.
 - **GPIO layout.** Choose physical header pins individually or as ranges. The editor shows GPIO and alternate-function labels and aligns terminals to the grid.
 - **Routing and junctions.** Connect terminals, place corners on the grid, drag wire segments or corner handles, and connect to an existing wire to create a junction. Shift-click starts from an existing wire. Automatic routing looks for separate tracks and uses a gap to mark unconnected crossings.
@@ -39,11 +39,11 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 - **Project files and exports.** Save an editable `.piwire` project or create a monochrome A4 PDF or SVG. On macOS, PiWire registers as an editor for its project files and provides a document icon plus a Quick Look thumbnail extension.
 - **Settings and help.** Switch between German and English, control GitHub update checks, reopen the tour, or browse the help by topic.
 
-[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). New templates are drawing-only until their models are implemented.
+[Component inventory, properties, compatibility and model coverage](docs/component-catalog.md). 87 templates have electrical models; eight more have functional Python bus models. Run Pi-free circuits, RC/motor time traces, logic or the I²C/SPI examples. Custom symbols require an assigned model. [Complete model contracts and limits](docs/simulation-completion.md). [Model definitions and limitations](docs/dc-models.md).
 
 Simulation uses simplified electrical models. The reference for pinouts and electrical limits is the datasheet of the board or component you are using. The palette uses IEC-style symbols.
 
-## GPIO and DC simulation
+## Circuit, time-domain and GPIO simulation
 
 Switch to Simulation to run Python, press buttons in the schematic and inspect GPIO states and voltage/current/power. Python and ngspice are bundled. [Instructions, supported APIs and model limits](docs/simulation.md).
 
@@ -65,3 +65,7 @@ Source builds require Node.js and npm to stage the MCP dependencies. The macOS b
 
 [MIT License](LICENSE)
 
+
+Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](docs/simulation-workflow.md).
+
+Choose a custom accent colour and prepare verified updates in the background, then restart now or later. [Appearance, in-place update workflow and supported package layouts](docs/in-place-updates.md).

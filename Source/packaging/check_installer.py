@@ -21,6 +21,7 @@ def windows(installer):
         registry=r'Software\Microsoft\Windows\CurrentVersion\Uninstall\PiWire'
         with winreg.OpenKey(winreg.HKEY_CURRENT_USER,registry,0,winreg.KEY_READ|winreg.KEY_WOW64_64KEY) as key:
             if winreg.QueryValueEx(key,'InstallLocation')[0]!=str(application):raise RuntimeError('Incorrect installer registration')
+        subprocess.run([sys.executable,str(SOURCE/'packaging/check_update.py'),'windows',str(installer),str(application)],check=True)
         note=application/'keep-user-file.txt';note.write_text('This is not an installed program file.')
         subprocess.run([str(application/'Uninstall.exe'),'/S'],check=True)
         until=time.monotonic()+30
@@ -40,6 +41,7 @@ def linux(deb,appimage):
         subprocess.run([str(appimage),'--appimage-extract'],cwd=root,check=True,stdout=subprocess.DEVNULL)
         subprocess.run([sys.executable,str(SOURCE/'simulation/check_bundle.py'),str(root/'squashfs-root/usr/lib/piwire')],check=True)
         subprocess.run([sys.executable,str(SOURCE/'mcp/check_bundle.py'),str(appimage)],check=True)
+        subprocess.run([str(SOURCE/'simulation/runtime/linux-x86_64/python/bin/python3'),str(SOURCE/'packaging/check_update.py'),'appimage',str(appimage)],check=True)
         print('PASS: DEB and AppImage extraction, desktop integration and bundled simulation')
 
 

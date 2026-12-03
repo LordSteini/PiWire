@@ -82,4 +82,26 @@ Wechsle zu **Simulation**, um Pythoncode gegen deine Schaltung auszuführen. Du 
 
 ## Bauteilkatalog
 
-Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert und beeinflussen die Simulation noch nicht. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.
+Die Palette enthält 96 Vorlagen in zehn Kategorien. Suche nach deutschen oder englischen Namen, Typkennungen oder Anschlussbezeichnungen. Die Eigenschaften zeigen die aktuelle Simulationsunterstützung und zusätzliche, auf Wertebereiche geprüfte Angaben. Diese Zusatzwerte werden im Schaltplan gespeichert. Als simuliert gekennzeichnete Modellparameter beeinflussen die Berechnung; andere Zusatzwerte sind weiterhin rein informativ. Der [vollständige Katalog mit Kompatibilitätshinweisen](component-catalog.md) ist auf Englisch dokumentiert.
+
+## Simulation ohne Raspberry Pi
+
+Unter **Neu → Leere Schaltung** beginnst du ohne Pi-Header. Im Simulationsbereich lädt **Beispiel Batterie–Schalter–Lampe laden** eine fertige Schaltung. Wähle **Nur Schaltung** und starte die Berechnung. Ein Klick auf den Schalter oder Leertaste/Enter schaltet die Lampe. Pythoncode und ein Massesymbol sind dafür nicht erforderlich; der automatisch gewählte Spannungsbezug wird angezeigt.
+
+Die Lampe verwendet Nennspannung und Nennleistung für ein vereinfachtes Widerstandsmodell. Fehlende Modelle und direkt kurzgeschlossene Quellen sperren die Berechnung. Fehler, Stoppen und Zurücksetzen entfernen alte Messwerte. Zeitabhängige Bauteilmodelle sind im Modus Zeitverlauf verfügbar. Details und Grenzen stehen in der [Simulationsdokumentation](simulation.md).
+
+### Weitere Gleichstrommodelle
+
+Lade in der Simulation das Beispiel Potentiometer–Transistor. Um den LED-Strom zu ändern: zurück zu Zeichnen, Potentiometer auswählen, **Schleiferposition** bearbeiten, übernehmen und neu starten. Mehrpolige Bauteile lassen sich in der Messwertliste für die Anschlussströme aufklappen. Typbezeichnungen wählen keine Herstellerdaten aus. [Modelle und Grenzen (Englisch)](dc-models.md).
+
+### Zeitverläufe und funktionale Module
+
+Die Schaltungsbeispiele für RC, Motor und Takt/Zähler laufen im Modus Zeitverlauf. Wähle eine Messgröße und verschiebe den Cursor, um alle Bauteile zum gleichen Zeitpunkt zu betrachten. Die Beispiele für I²C-Temperatur/OLED und SPI-ADC führen Python mit versorgten, korrekt verdrahteten Modulmodellen aus. 87 Vorlagen besitzen elektrische Modelle, acht funktionale Busmodelle; eigene Symbole benötigen eine Modellzuordnung. Python und endliche Zeitverläufe laufen getrennt. Busbits werden nicht zeitgenau simuliert. [Verbindliche Modellgrenzen und API-Umfang (Englisch)](simulation-completion.md).
+
+### Messkurven vergleichen und Live-Eingaben
+
+Im Zeitverlauf lassen sich bis zu acht Bauteile vergleichen und die gemessenen Daten als CSV exportieren. Klicke in die Kurve oder nutze den Zeitzeiger; bei fokussierter Kurve wechseln Links/Rechts zwischen Stützstellen, Pos1/Ende zum ersten/letzten Wert. Im laufenden DC-/Python-Versuch lassen sich Potistellung, Temperatur, Licht und Sensorspannung ändern. Diese Werte gelten nur bis Stop/Reset und ändern die gespeicherte Zeichnung nicht. Sensoren behalten ihre Wandlungszeiten bei. [Vollständige Anleitung (Englisch)](simulation-workflow.md).
+
+### Akzentfarbe und Updates
+
+Unter Allgemein lässt sich die Akzentfarbe wählen und zurücksetzen. Update lädt und prüft das Paket im Hintergrund. Danach sind „Jetzt neu starten“ oder „Später“ möglich; beim Neustart gilt weiterhin der Speichern-/Abbrechen-Dialog. DEB-Updates können eine Systemfreigabe benötigen. [Installationswege und Grenzen (Englisch)](in-place-updates.md).

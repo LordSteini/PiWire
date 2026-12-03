@@ -11,7 +11,7 @@ const categories = [
   ['logic','Digital logic'], ['output','Indicators and actuators'],
   ['measurement','Measurement'], ['custom','Custom symbols'],
 ].map(([id,name]) => ({id,name}));
-const simulationModels = ['none','resistor','led','diode','switch','button','supply','voltmeter','ammeter'];
+const simulationModels = ['none','resistor','lamp','led','diode','switch','button','supply','voltmeter','ammeter'];
 const categoryKinds = {
   boards:['pi','i2c','spi','sensor'],
   passive:['resistor','capacitor','elco','pot','inductor','transformer'],
@@ -91,7 +91,12 @@ const additions = [
 for (const [kind,name,value,pins,category,glyph,positions] of additions) {
   catalog.push({kind,name,value,pins,category,glyph,positions});
 }
-const legacyModels = new Set(['pi','resistor','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
+const extendedModels = new Set(["capacitor", "elco", "variableCapacitor", "inductor", "variableInductor", "transformer", "acSupply", "pulseSource", "vcvs", "vccs", "ccvs", "cccs", "closedButton", "dpst", "dpdt"]);
+const functionalModels = new Set(["varistor", "photodiode", "phototransistor", "varicap", "thyristor", "triac", "opamp", "opampPowered", "comparator", "regulator", "sensor", "relay", "relayCoil", "relayContact", "relayNC", "relayChangeover", "fuse", "motor", "servo", "speaker", "buzzer", "rgbLed", "sevenSegment", "connector", "hbridge"]);
+const logicModels = new Set(["and", "or", "not", "nand", "nor", "xor", "xnor", "schmitt", "tristate", "dff", "jkff", "srLatch", "counter", "mux", "demux", "decoder", "clock"]);
+const protocolModels = new Set(["i2c", "spi", "adc", "dac", "tempSensor", "lightSensor", "oled", "uart"]);
+const additionalModels = new Set(['pot', 'rheostat', 'ldr', 'ntc', 'ptc', 'zener', 'schottky', 'bridge', 'npn', 'pnp', 'mosfet', 'pmosfet', 'njfet', 'pjfet', 'currentSource']);
+const legacyModels = new Set(['pi','resistor','lamp','led','diode','switch','button','battery','supply','ground','junction','changeover','closedSwitch','voltmeter','ammeter']);
 const legacyRoles = {
   resistor:['terminal','terminal'], led:['anode','cathode'], diode:['anode','cathode'],
   zener:['anode','cathode'], npn:['base','collector','emitter'], mosfet:['gate','drain','source'],
@@ -107,6 +112,7 @@ const valueTypes = {
   battery:['Voltage','V'], supply:['Voltage','V'], lamp:['Rated voltage','V'], relayCoil:['Rated voltage','V'],
   zener:['Breakdown voltage','V'], varistor:['Varistor voltage','V'], regulator:['Output voltage','V'],
   acSupply:['RMS voltage','V'], pulseSource:['High voltage','V'], currentSource:['Current','A'],
+  ldr:['Resistance at 100 lx','Ω'],ntc:['Resistance at 25 °C','Ω'],ptc:['Resistance at 25 °C','Ω'],
   fuse:['Rated current','A'], speaker:['Impedance','Ω'], clock:['Frequency','Hz'],
 };
 const field = (key,label,unit,value,min,max) => ({key,label,unit,value,min,max});
@@ -121,15 +127,86 @@ const parameterSchemas = {
   transformer:[field('ratio','Turns ratio N1/N2','',1,0.000001,1000000)],
   acSupply:[field('frequency','Frequency','Hz',50,0.000001,1000000000)],
   pulseSource:[field('lowVoltage','Low voltage','V',0,-1000000,1000000),field('frequency','Frequency','Hz',1000,0.000001,1000000000),field('dutyCycle','Duty cycle','%',50,0,100)],
-  ldr:[field('illuminance','Illuminance','lx',100,0,1000000)],
-  ntc:[field('temperature','Temperature','°C',25,-273.15,1000)],
-  ptc:[field('temperature','Temperature','°C',25,-273.15,1000)],
+  ldr:[field('illuminance','Illuminance','lx',100,0,1000000),field('gamma','Light exponent','',.7,.1,2),field('darkResistance','Dark resistance','Ω',10000000,1,1e12)],
+  npn:[field('gain','DC current gain','',100,1,10000)],
+  pnp:[field('gain','DC current gain','',100,1,10000)],
+  mosfet:[field('threshold','Threshold magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.02,.000001,100)],
+  pmosfet:[field('threshold','Threshold magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.02,.000001,100)],
+  njfet:[field('pinchOff','Pinch-off magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.001,.000001,100)],
+  pjfet:[field('pinchOff','Pinch-off magnitude','V',2,.01,100),field('transconductance','Transconductance parameter','A/V²',.001,.000001,100)],
+  ntc:[field('temperature','Temperature','°C',25,-273.15,1000),field('beta','Beta coefficient','K',3950,1,100000)],
+  ptc:[field('temperature','Temperature','°C',25,-273.15,1000),field('alpha','Temperature coefficient','1/K',.00385,.000001,.1)],
   tempSensor:[field('temperature','Temperature','°C',25,-40,125)],
   lightSensor:[field('illuminance','Illuminance','lx',100,0,65535)],
   motor:[field('ratedVoltage','Rated voltage','V',6,0.001,1000000)],
   servo:[field('angle','Position','°',90,0,180)],
   relay:[field('coilVoltage','Rated coil voltage','V',5,0.001,1000000)],
 };
+parameterSchemas["capacitor"]=[{"key": "ratedVoltage", "label": "Rated voltage", "unit": "V", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["elco"]=[{"key": "ratedVoltage", "label": "Rated voltage", "unit": "V", "value": 16, "min": 0.001, "max": 1000000.0}, {"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["variableCapacitor"]=[{"key": "initialVoltage", "label": "Initial voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["inductor"]=[{"key": "seriesResistance", "label": "Series resistance", "unit": "Ω", "value": 0.1, "min": 0, "max": 1000000.0}, {"key": "initialCurrent", "label": "Initial current", "unit": "A", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["variableInductor"]=[{"key": "seriesResistance", "label": "Series resistance", "unit": "Ω", "value": 0.1, "min": 0, "max": 1000000.0}, {"key": "initialCurrent", "label": "Initial current", "unit": "A", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["transformer"]=[{"key": "ratio", "label": "Turns ratio N1/N2", "unit": "", "value": 1, "min": 1e-06, "max": 1000000.0}, {"key": "primaryInductance", "label": "Primary inductance", "unit": "H", "value": 0.1, "min": 1e-09, "max": 1000000.0}, {"key": "coupling", "label": "Coupling coefficient", "unit": "", "value": 0.999, "min": 0.001, "max": 0.999999}, {"key": "windingResistance", "label": "Winding resistance", "unit": "Ω", "value": 1, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["acSupply"]=[{"key": "frequency", "label": "Frequency", "unit": "Hz", "value": 50, "min": 1e-06, "max": 1000000000.0}, {"key": "phase", "label": "Phase", "unit": "°", "value": 0, "min": -360, "max": 360}];
+parameterSchemas["pulseSource"]=[{"key": "lowVoltage", "label": "Low voltage", "unit": "V", "value": 0, "min": -1000000.0, "max": 1000000.0}, {"key": "frequency", "label": "Frequency", "unit": "Hz", "value": 1000, "min": 1e-06, "max": 1000000000.0}, {"key": "dutyCycle", "label": "Duty cycle", "unit": "%", "value": 50, "min": 0, "max": 100}, {"key": "delay", "label": "Delay", "unit": "s", "value": 0, "min": 0, "max": 1000}];
+parameterSchemas["vcvs"]=[];
+parameterSchemas["vccs"]=[];
+parameterSchemas["ccvs"]=[];
+parameterSchemas["cccs"]=[];
+parameterSchemas["closedButton"]=[];
+parameterSchemas["dpst"]=[];
+parameterSchemas["dpdt"]=[];
+parameterSchemas["varistor"]=[{"key": "exponent", "label": "Nonlinearity exponent", "unit": "", "value": 20, "min": 1, "max": 50}, {"key": "referenceCurrent", "label": "Reference current", "unit": "A", "value": 0.001, "min": 1e-09, "max": 1}, {"key": "maximumCurrent", "label": "Maximum current", "unit": "A", "value": 100, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["photodiode"]=[{"key": "illuminance", "label": "Illuminance", "unit": "lx", "value": 100, "min": 0, "max": 1000000.0}, {"key": "responsivity", "label": "Optical current per lux", "unit": "A/lx", "value": 1e-07, "min": 1e-12, "max": 0.01}];
+parameterSchemas["phototransistor"]=[{"key": "illuminance", "label": "Illuminance", "unit": "lx", "value": 100, "min": 0, "max": 1000000.0}, {"key": "responsivity", "label": "Optical current per lux", "unit": "A/lx", "value": 1e-06, "min": 1e-12, "max": 0.01}];
+parameterSchemas["varicap"]=[{"key": "capacitance", "label": "Zero-bias capacitance", "unit": "F", "value": 5e-11, "min": 1e-15, "max": 0.001}, {"key": "junctionPotential", "label": "Junction potential", "unit": "V", "value": 0.7, "min": 0.01, "max": 100}, {"key": "grading", "label": "Grading coefficient", "unit": "", "value": 0.5, "min": 0, "max": 0.99}];
+parameterSchemas["thyristor"]=[{"key": "gateThreshold", "label": "Gate threshold", "unit": "V", "value": 0.65, "min": 0.01, "max": 100}, {"key": "holdingCurrent", "label": "Holding current", "unit": "A", "value": 0.005, "min": 1e-06, "max": 100}, {"key": "onResistance", "label": "On resistance", "unit": "Ω", "value": 0.1, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["triac"]=[{"key": "gateThreshold", "label": "Gate threshold", "unit": "V", "value": 0.65, "min": 0.01, "max": 100}, {"key": "holdingCurrent", "label": "Holding current", "unit": "A", "value": 0.005, "min": 1e-06, "max": 100}, {"key": "onResistance", "label": "On resistance", "unit": "Ω", "value": 0.1, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["opamp"]=[{"key": "gain", "label": "Open-loop gain", "unit": "", "value": 100000, "min": 1, "max": 1000000000.0}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "positiveRail", "label": "Positive virtual rail", "unit": "V", "value": 15, "min": -1000000.0, "max": 1000000.0}, {"key": "negativeRail", "label": "Negative virtual rail", "unit": "V", "value": -15, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["opampPowered"]=[{"key": "gain", "label": "Open-loop gain", "unit": "", "value": 100000, "min": 1, "max": 1000000000.0}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "quiescentCurrent", "label": "Quiescent current", "unit": "A", "value": 0.001, "min": 0, "max": 1}];
+parameterSchemas["comparator"]=[{"key": "gain", "label": "Open-loop gain", "unit": "", "value": 10000, "min": 1, "max": 1000000000.0}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "quiescentCurrent", "label": "Quiescent current", "unit": "A", "value": 0.001, "min": 0, "max": 1}];
+parameterSchemas["regulator"]=[{"key": "dropout", "label": "Dropout voltage", "unit": "", "value": 1.2, "min": 0, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 0.1, "min": 0.001, "max": 1000000.0}, {"key": "quiescentCurrent", "label": "Quiescent current", "unit": "A", "value": 0.001, "min": 0, "max": 1}];
+parameterSchemas["sensor"]=[{"key": "outputVoltage", "label": "Output voltage", "unit": "V", "value": 1.65, "min": 0, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 1000, "min": 0.001, "max": 1000000.0}, {"key": "quiescentCurrent", "label": "Quiescent current", "unit": "A", "value": 0.001, "min": 0, "max": 1}];
+parameterSchemas["relay"]=[{"key": "coilVoltage", "label": "Rated coil voltage", "unit": "V", "value": 5, "min": 0.001, "max": 1000000.0}, {"key": "coilResistance", "label": "Coil resistance", "unit": "Ω", "value": 125, "min": 0.001, "max": 1000000.0}, {"key": "coilInductance", "label": "Coil inductance", "unit": "H", "value": 0.1, "min": 1e-09, "max": 1000000.0}, {"key": "pickup", "label": "Pickup fraction", "unit": "", "value": 0.8, "min": 0.01, "max": 2}, {"key": "dropout", "label": "Dropout fraction", "unit": "", "value": 0.2, "min": 0, "max": 1.99}];
+parameterSchemas["relayCoil"]=[{"key": "coilResistance", "label": "Coil resistance", "unit": "Ω", "value": 125, "min": 0.001, "max": 1000000.0}, {"key": "coilInductance", "label": "Coil inductance", "unit": "H", "value": 0.1, "min": 1e-09, "max": 1000000.0}];
+parameterSchemas["relayContact"]=[];
+parameterSchemas["relayNC"]=[];
+parameterSchemas["relayChangeover"]=[];
+parameterSchemas["fuse"]=[{"key": "resistance", "label": "Resistance", "unit": "Ω", "value": 0.05, "min": 0.001, "max": 1000000.0}, {"key": "tripTime", "label": "Trip time factor", "unit": "s", "value": 0.1, "min": 1e-06, "max": 1000}];
+parameterSchemas["motor"]=[{"key": "ratedVoltage", "label": "Rated voltage", "unit": "V", "value": 6, "min": 0.001, "max": 1000000.0}, {"key": "armatureResistance", "label": "Armature resistance", "unit": "Ω", "value": 10, "min": 0.001, "max": 1000000.0}, {"key": "armatureInductance", "label": "Armature inductance", "unit": "H", "value": 0.001, "min": 1e-09, "max": 1000000.0}, {"key": "torqueConstant", "label": "Torque/back-EMF constant", "unit": "Nm/A", "value": 0.02, "min": 1e-06, "max": 100}, {"key": "inertia", "label": "Rotor inertia", "unit": "kg m²", "value": 0.0001, "min": 1e-09, "max": 1000000.0}, {"key": "friction", "label": "Viscous friction", "unit": "Nm s/rad", "value": 0.0001, "min": 1e-09, "max": 1000000.0}, {"key": "loadTorque", "label": "Load torque", "unit": "Nm", "value": 0, "min": -1000000.0, "max": 1000000.0}];
+parameterSchemas["servo"]=[{"key": "angle", "label": "Initial position", "unit": "°", "value": 90, "min": 0, "max": 180}, {"key": "controlVoltage", "label": "Control high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 24}, {"key": "responseTime", "label": "Response time", "unit": "s", "value": 0.1, "min": 1e-06, "max": 100}, {"key": "quiescentCurrent", "label": "Quiescent current", "unit": "A", "value": 0.01, "min": 1e-06, "max": 10}];
+parameterSchemas["speaker"]=[{"key": "inductance", "label": "Inductance", "unit": "H", "value": 0.0001, "min": 1e-09, "max": 100}];
+parameterSchemas["buzzer"]=[{"key": "resistance", "label": "Resistance", "unit": "Ω", "value": 100, "min": 0.001, "max": 1000000.0}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1, "min": 0.01, "max": 100}];
+parameterSchemas["rgbLed"]=[];
+parameterSchemas["sevenSegment"]=[];
+parameterSchemas["connector"]=[];
+parameterSchemas["hbridge"]=[];
+parameterSchemas["and"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["or"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["not"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["nand"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["nor"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["xor"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["xnor"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["schmitt"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialState", "label": "Initial state", "unit": "", "value": 1, "min": 0, "max": 1}, {"key": "lowThreshold", "label": "Lower threshold", "unit": "V", "value": 0.8, "min": 0, "max": 100}, {"key": "highThreshold", "label": "Upper threshold", "unit": "V", "value": 2, "min": 0, "max": 100}];
+parameterSchemas["tristate"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["dff"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialState", "label": "Initial state", "unit": "", "value": 0, "min": 0, "max": 1}];
+parameterSchemas["jkff"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialState", "label": "Initial state", "unit": "", "value": 0, "min": 0, "max": 1}];
+parameterSchemas["srLatch"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialState", "label": "Initial state", "unit": "", "value": 0, "min": 0, "max": 1}];
+parameterSchemas["counter"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "initialState", "label": "Initial state", "unit": "", "value": 0, "min": 0, "max": 15}];
+parameterSchemas["mux"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["demux"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["decoder"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "threshold", "label": "Input threshold", "unit": "V", "value": 1.65, "min": 0.01, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}];
+parameterSchemas["clock"]=[{"key": "logicVoltage", "label": "Logic high voltage", "unit": "V", "value": 3.3, "min": 0.1, "max": 100}, {"key": "outputResistance", "label": "Output resistance", "unit": "Ω", "value": 50, "min": 0.001, "max": 1000000.0}, {"key": "dutyCycle", "label": "Duty cycle", "unit": "%", "value": 50, "min": 0, "max": 100}, {"key": "delay", "label": "Delay", "unit": "s", "value": 0, "min": 0, "max": 1000}];
+parameterSchemas["i2c"]=[{"key": "address", "label": "Base I²C address", "unit": "", "value": 32, "min": 8, "max": 119}];
+parameterSchemas["spi"]=[];
+parameterSchemas["adc"]=[];
+parameterSchemas["dac"]=[{"key": "address", "label": "Base I²C address", "unit": "", "value": 96, "min": 96, "max": 102}, {"key": "initialCode", "label": "Initial DAC code", "unit": "", "value": 0, "min": 0, "max": 4095}];
+parameterSchemas["tempSensor"]=[{"key": "temperature", "label": "Temperature", "unit": "°C", "value": 25, "min": -40, "max": 125}];
+parameterSchemas["lightSensor"]=[{"key": "illuminance", "label": "Illuminance", "unit": "lx", "value": 100, "min": 0, "max": 65535}];
+parameterSchemas["oled"]=[{"key": "address", "label": "Base I²C address", "unit": "", "value": 60, "min": 60, "max": 61}];
+parameterSchemas["uart"]=[];
 const blockLabels = {
   comparator:'COMP',regulator:'REG',sevenSegment:'7 SEG',and:'&',or:'≥1',not:'1',nand:'&',nor:'≥1',xor:'=1',xnor:'=1',
   schmitt:'1',tristate:'BUF',dff:'D FF',jkff:'JK FF',srLatch:'SR',counter:'CTR4',mux:'MUX',demux:'DEMUX',decoder:'DEC',clock:'CLK',
@@ -143,7 +220,8 @@ for (const item of catalog) {
   item.valueLabel = valueTypes[item.kind]?.[0] ?? 'Value / label';
   item.unit = valueTypes[item.kind]?.[1] ?? '';
   item.parameters = parameterSchemas[item.kind] ?? [];
-  item.simulation = {model:legacyModels.has(item.kind)?item.kind:'none', status:legacyModels.has(item.kind)?'dc':item.kind==='custom'?'assignable':'drawing'};
+  for(const parameter of item.parameters){parameter.integer=['initialState','address','initialCode'].includes(parameter.key);parameter.simulated=['lamp','battery','supply'].includes(item.kind)||additionalModels.has(item.kind)||extendedModels.has(item.kind)||functionalModels.has(item.kind)||logicModels.has(item.kind)||protocolModels.has(item.kind);}
+  item.simulation = {model:(legacyModels.has(item.kind)||additionalModels.has(item.kind)||extendedModels.has(item.kind)||functionalModels.has(item.kind)||logicModels.has(item.kind)||protocolModels.has(item.kind))?item.kind:'none', status:(legacyModels.has(item.kind)||additionalModels.has(item.kind)||extendedModels.has(item.kind)||functionalModels.has(item.kind)||logicModels.has(item.kind)||protocolModels.has(item.kind))?(protocolModels.has(item.kind)?'protocol':'dc'):item.kind==='custom'?'assignable':'drawing'};
   // No exact IEC symbol identifier is claimed without checking the normative entry.
   item.standard = {family:'IEC 60617', style:item.category==='boards'||item.kind==='custom'?'functional-block':'IEC-style', reference:null, verified:false};
 }
@@ -157,12 +235,12 @@ function validateParameters(part) {
   const specs = template(part.kind).parameters;
   for (const [key,value] of Object.entries(part.parameters)) {
     const spec = specs.find(spec=>spec.key===key);
-    if (!spec || typeof value!=='number' || !Number.isFinite(value) || value<spec.min || value>spec.max) throw Error(translate('Invalid component parameters.'));
+    if (!spec || typeof value!=='number' || !Number.isFinite(value) || value<spec.min || value>spec.max || spec.integer&&!Number.isInteger(value)) throw Error(translate('Invalid component parameters.'));
   }
 }
 function simulationInfo(part) {
   const model = part.simulationModel ?? template(part.kind)?.simulation.model ?? 'none';
-  return {model,status:model==='none'?'drawing':'dc'};
+  return {model,status:model==='none'?'drawing':part.kind==='custom'?'dc':template(part.kind)?.simulation.status??'dc'};
 }
 function blockPorts(part) {
   const outputs = {
@@ -310,6 +388,45 @@ function readSymbol(raw) {
   return {version:1, name:raw.name.trim(), shapes, pins:terminals};
 }
 
+function contactBody(kind,actuated){
+  kind=({relayContact:"switch",relayNC:"closedSwitch",relayChangeover:"changeover"})[kind]||kind;
+  let markup=body(kind);
+  if(['switch','dpst'].includes(kind)&&actuated)markup=markup.replaceAll('M-50 0H-19M19 0H50M-16 -2L16 -22','M-50 0H-19M19 0H50M-18 0H18');
+  if(kind==='button'&&actuated)markup+='<path d="M-18 0H18"/>';
+  if(kind==='closedSwitch'&&actuated)markup=markup.replace('M-18 0H18M-5 -15','M-18 0L16 -20M-5 -15');
+  if(kind==='closedButton'&&actuated)markup=markup.replace('M-18 0H18M-5 -7','M-18 0L16 -20M-5 -7');
+  if(['changeover','dpdt'].includes(kind))markup=markup.replaceAll('M-50 0H-19M-16 -2L16 -22M22 -20H50M22 20H50',`M-50 0H-18L20 ${actuated?-20:20}M22 -20H50M22 20H50`);
+  return markup;
+}
+function deviceMarkup(part,measurement,showLabel=true){
+  const state=measurement?.device;if(!state)return '';
+  let out='',label='';
+  if(Array.isArray(state.channels))out+=`<g transform="rotate(${part.rotation})">${state.channels.map((v,k)=>`<path d="M-28 ${[-30,0,30][k]-9}L-8 ${[-30,0,30][k]}L-28 ${[-30,0,30][k]+9}Z" fill="${['#dd3344','#22ad66','#337ddd'][k]}" fill-opacity="${Math.max(0,Math.min(1,v))}" stroke="none"/>`).join('')}</g>`;
+  if(Array.isArray(state.segments)){
+    const paths=['M-10 -22H10','M12 -20V-2','M12 2V20','M-10 22H10','M-12 2V20','M-12 -20V-2','M-10 0H10'];
+    out+=`<g transform="rotate(${part.rotation})" fill="none" stroke-width="4" stroke-linecap="round">${paths.map((d,k)=>`<path d="${d}" stroke="${state.segments[k]?'#e3424e':'#c3cbca'}"/>`).join('')}<circle cx="20" cy="23" r="3" stroke="none" fill="${state.segments[7]?'#e3424e':'#c3cbca'}"/></g>`;
+  }
+  if(state.powered===false)label=translate('Unpowered');
+  else if(state.sampleValid===false)label=translate('No sample yet');
+  else if(typeof state.temperature==='number')label=state.temperature.toFixed(2)+' °C';
+  else if(typeof state.lux==='number')label=state.lux.toFixed(1)+' lx';
+  else if(typeof state.code==='number')label=translate('Code')+' '+state.code;
+  else if(typeof state.rpm==='number')label=state.rpm.toFixed(1)+' rpm';
+  else if(typeof state.angle==='number')label=!state.powered?translate('Unpowered'):state.signalValid?state.angle.toFixed(1)+'°':translate('No valid PWM');
+  else if(typeof state.blown==='boolean')label=state.blown?translate('Fuse blown'):translate('Fuse intact');
+  else if(typeof state.energized==='boolean')label=state.energized?translate('Energized'):translate('Released');
+  else if(typeof state.latched==='boolean')label=state.latched?translate('Latched'):translate('Blocking');
+  else if(typeof state.active==='boolean')label=state.active?translate('Active'):translate('Off');
+  else if(Array.isArray(state.outputs))label=part.kind==='counter'?'N = '+state.outputs.reduce((n,b,k)=>n+(b?2**k:0),0):state.outputs.map(Number).join(' · ');
+  else if(typeof state.powered==='boolean')label=state.powered?translate('Powered'):translate('Unpowered');
+  if(label&&showLabel){const box=rect(part);out+=txt(label,0,Math.max(88,box.y+box.h-part.y+40),'middle',11);}
+  if(Array.isArray(state.display)&&state.display.length===1024&&state.powered){
+    let pixels='';const scale=50/128;
+    state.display.forEach((value,i)=>{for(let bit=0;bit<8;bit++)if(value&(1<<bit)){const x=-25+(i%128)*scale,y=-12.5+(Math.floor(i/128)*8+bit)*scale;pixels+=`M${x} ${y}h${scale}v${scale}h${-scale}Z`;}});
+    out+=`<g transform="rotate(${part.rotation})"><rect x="-28" y="-15" width="56" height="30" fill="#071b26" stroke="none"/><path d="${pixels}" fill="#61e6ec" fill-opacity="${Math.max(0,Math.min(1,(state.contrast??255)/255))}" stroke="none"/></g>`;
+  }
+  return out;
+}
 function shapeMarkup(shape) {
   const {type, x1, y1, x2, y2} = shape;
   if (type === 'line') return line(x1, y1, x2, y2);
@@ -755,7 +872,8 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
       }
     } else {
       if (p.kind === 'led' && !printing) out += `<path d="M-16 -18L16 0L-16 18Z" fill="currentColor" fill-opacity="${reading ? .05 + brightness * .9 : .2}" stroke="none"/>`;
-      out += body(p.kind);
+      if(p.kind==='lamp'&&reading?.lamp!==undefined&&!printing)out+=`<circle r="21" fill="#f4bd38" fill-opacity="${Math.max(0,Math.min(1,reading.lamp))}" stroke="none"/>`;
+      out += `<g class="part-symbol">${reading?contactBody(p.kind,!!reading.closed):body(p.kind)}</g>`;
       if (p.kind === 'resistor' && !p.hideValue && p.value) {
         const length = Array.from(p.value).length;
         const fit = length > 8 ? ' textLength="49" lengthAdjust="spacingAndGlyphs"' : '';
@@ -779,9 +897,10 @@ function drawPart(p, {printing=false, selected=false, palette, displayColor, rea
     out += `<circle data-pin="${esc(pin.key)}" data-owner="${esc(p.id)}" cx="${pin.x-o.x}" cy="${pin.y-o.y}" r="5" fill="${paper}" stroke="${accent}" stroke-width="2"><title>${esc(pin.detail ? pin.label+' · '+pin.detail : pin.label)}</title></circle>`;
   }
   if (reading?.measurement && p.kind !== 'junction') {
-    const {voltage, current} = reading.measurement;
-    out += txt(`${voltage.toFixed(2)} V · ${(current * 1000).toFixed(2)} mA`, 0, r.y + r.h - o.y + 20, 'middle', 12);
+    const {voltage, current,terminals,voltageTerminals,currentTerminal} = reading.measurement;
+    out += txt(`${voltage.toFixed(2)} V · ${(current * 1000).toFixed(2)} mA`+(terminals?.length>2?` (${voltageTerminals.join('–')} / I${currentTerminal})`:''), 0, r.y + r.h - o.y + 20, 'middle', 12);
   }
+  if(!printing&&reading?.measurement)out+=deviceMarkup(p,reading.measurement);
   return out+'</g>';
 }
 function bounds(d,routes=[]){let x=Infinity,y=Infinity,X=-Infinity,Y=-Infinity;function add(a,b){x=Math.min(x,a);y=Math.min(y,b);X=Math.max(X,a);Y=Math.max(Y,b)}for(let p of d.parts){let r=rect(p);add(r.x-130,r.y-75);add(r.x+r.w+170,r.y+r.h+75)}for(let r of routes)for(let p of r)add(p.x,p.y);return isFinite(x)?{x:x-20,y:y-20,w:X-x+40,h:Y-y+40}:{x:0,y:0,w:900,h:650};}
@@ -823,7 +942,8 @@ function svg(d, opts = {}) {
   const {x, y, w, h} = boundsOfDrawing;
   return `<svg xmlns="http://www.w3.org/2000/svg" width="${Math.ceil(w)}" height="${Math.ceil(h)}" viewBox="${x} ${y} ${w} ${h}" style="background:white;font-family:Georgia,'Times New Roman',serif"><title>${esc(d.title || translate('Schaltplan'))}</title>${content}</svg>`;
 }
-function blankProject() {
+function blankProject(withPi=true) {
+  if(!withPi)return {version:2,title:translate('Neuer Schaltplan'),parts:[],wires:[]};
   const pi = make('pi', 260, 460);
   pi.piPins = Array.from({length:40}, (_, index) => index + 1);
   return {version:2, title:translate('Neuer Schaltplan'), parts:[pi], wires:[]};
@@ -869,8 +989,102 @@ function tourExample() {
   return {version:2, title:translate('Beispiel: Ampel mit Fußgängertaster'), parts, wires};
 }
 
+function motorExample(){
+  const battery=make('battery',300,260),motor=make('motor',650,450);battery.value='6 V';battery.name=translate('Battery');
+  const wire=(a,ap,b,bp,bends)=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',manual:true,bends});
+  return {version:2,title:translate('Motor startup'),parts:[battery,motor],wires:[wire(battery,0,motor,0,[{x:200,y:260},{x:200,y:140},{x:550,y:140},{x:550,y:450}]),wire(motor,1,battery,1,[{x:800,y:450},{x:800,y:640},{x:400,y:640},{x:400,y:260}])],simulation:{version:1,code:'',analysis:'transient',traceOptions:{duration:1,samples:501,initial:true,parts:[motor.id]}}};
+}
+function counterExample(){
+  const clock=make('clock',300,300),counter=make('counter',700,380),ground=make('ground',500,600);
+  clock.value='100 Hz';clock.parameters={delay:.002};
+  const wire=(a,ap,b,bp)=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends:[]});
+  return {version:2,title:translate('Clock and counter'),parts:[clock,counter,ground],wires:[wire(clock,0,counter,0),wire(clock,1,ground,0),wire(counter,1,ground,0)],simulation:{version:1,code:'',analysis:'transient',traceOptions:{duration:.05,samples:501,initial:true,parts:[counter.id]}}};
+}
+function busExample(){
+  const pi=make('pi',220,380),temp=make('tempSensor',650,260),oled=make('oled',1000,500);pi.piPins=[1,3,5,6];temp.parameters={temperature:25};
+  const wires=[];const wire=(a,ap,b,bp)=>wires.push({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends:[]});
+  for(const device of [temp,oled])for(const [physical,slot] of [[1,0],[6,1],[3,2],[5,3]])wire(pi,physical,device,slot);
+  wire(pi,6,temp,5);
+  const code=`from smbus2 import SMBus, i2c_msg
+from time import sleep
+
+with SMBus(1) as bus:
+    sleep(0.05)
+    raw = bus.read_i2c_block_data(0x48, 0, 2)
+    value = int.from_bytes(bytes(raw), 'big', signed=True) / 256
+    print('Temperature:', value, 'C')
+    bus.i2c_rdwr(i2c_msg.write(0x3c, [0, 0x20, 0, 0x21, 0, 127, 0x22, 0, 7, 0xaf]))
+    image = [0] * 1024
+    font = {'P':[127,9,9,9,6], 'I':[0,65,127,65,0], 'W':[63,64,56,64,63], 'R':[127,9,25,41,70], 'E':[127,73,73,73,65]}
+    for index, letter in enumerate('PIWIRE'):
+        for column, bits in enumerate(font[letter]):
+            for row in range(7):
+                if bits & (1 << row):
+                    for dx in range(2):
+                        for dy in range(2):
+                            x, y = 25 + index*12 + column*2 + dx, 20 + row*2 + dy
+                            image[(y//8)*128+x] |= 1 << (y%8)
+    bus.i2c_rdwr(i2c_msg.write(0x3c, [0x40] + image))
+    print('OLED: PIWIRE')
+`;
+  return {version:2,title:translate('Temperature and OLED over I²C'),parts:[pi,temp,oled],wires,simulation:{version:1,code,analysis:'python'}};
+}
+function adcExample(){
+  const pi=make('pi',220,400),adc=make('adc',750,350),pot=make('pot',500,650);pi.piPins=[1,6,19,21,23,24];pot.parameters={position:50};
+  const wires=[];const wire=(a,ap,b,bp)=>wires.push({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends:[]});
+  for(const [physical,slot] of [[1,0],[1,1],[6,2],[6,7],[19,5],[21,4],[23,3],[24,6]])wire(pi,physical,adc,slot);
+  wire(pi,1,pot,0);wire(pi,6,pot,1);wire(pot,2,adc,8);
+  return {version:2,title:translate('Potentiometer with MCP3008'),parts:[pi,adc,pot],wires,simulation:{version:1,analysis:'python',code:"from gpiozero import MCP3008\n\nwith MCP3008(channel=0) as adc:\n    print('ADC CH0:', adc.raw_value, '/ 1023')\n    print('Normalized:', round(adc.value, 3))\n"}};
+}
+function rcExample(){
+  const battery=make('battery',300,260),r=make('resistor',600,260),c=make('capacitor',600,500);
+  battery.name=translate('Battery');battery.value='5 V';r.value='1 kΩ';c.value='10 µF';c.parameters={initialVoltage:0,ratedVoltage:16};
+  const wire=(a,ap,b,bp,bends=[])=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',manual:true,bends});
+  return {version:2,title:translate('RC charging'),parts:[battery,r,c],wires:[
+    wire(battery,0,r,0,[{x:200,y:260},{x:200,y:140},{x:500,y:140},{x:500,y:260}]),
+    wire(r,1,c,0,[{x:760,y:260},{x:760,y:400},{x:500,y:400},{x:500,y:500}]),
+    wire(c,1,battery,1,[{x:760,y:500},{x:760,y:640},{x:400,y:640},{x:400,y:260}]),
+  ],simulation:{version:1,code:'',analysis:'transient',traceOptions:{duration:.05,samples:501,initial:true,parts:[c.id]}}};
+}
+function transistorExample() {
+  const source=make('battery',240,240),pot=make('pot',500,240),base=make('resistor',760,400),q=make('npn',1020,400),load=make('resistor',880,160),led=make('led',1120,160);
+  source.name=translate('Battery');source.value='5 V';pot.name=translate('Base control');pot.value='10 kΩ';pot.parameters={position:75};pot.rotation=180;
+  base.name=translate('Base resistor');base.value='10 kΩ';q.name=translate('Generic NPN');q.value='';
+  load.value='330 Ω';led.name='LED';led.value='';led.color='#c72b43';
+  const wires=[];
+  const wire=(a,ap,b,bp,bends=[])=>wires.push({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#263238',manual:true,bends});
+  wire(source,0,pot,0,[{x:160,y:240},{x:160,y:80},{x:620,y:80},{x:620,y:240}]);
+  wire(pot,0,load,0,[{x:620,y:240},{x:620,y:80},{x:800,y:80},{x:800,y:160}]);
+  wire(load,1,led,0);wire(led,1,q,1,[{x:1220,y:160},{x:1220,y:300},{x:1040,y:300}]);
+  wire(pot,2,base,0,[{x:500,y:400}]);wire(base,1,q,0);
+  wire(source,1,pot,1,[{x:320,y:240},{x:320,y:580},{x:380,y:580},{x:380,y:240}]);
+  wire(pot,1,q,2,[{x:380,y:240},{x:380,y:580},{x:1040,y:580}]);
+  return {version:2,title:translate('Potentiometer and transistor'),parts:[source,pot,base,q,load,led],wires,simulation:{version:1,code:''}};
+}
+function lampExample() {
+  const battery=make('battery',300,260), contact=make('switch',600,260), lamp=make('lamp',600,500);
+  battery.value='6 V';battery.name=translate('Battery · 6 V');
+  contact.name=translate('Light switch');lamp.name=translate('Lamp · 6 V / 1 W');lamp.value='6 V';lamp.parameters={ratedPower:1};
+  const connect=(a,ap,b,bp,bends=[])=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends,manual:true});
+  return {version:2,title:translate('Battery, switch and lamp'),parts:[battery,contact,lamp],wires:[
+    connect(battery,0,contact,0,[{x:250,y:140},{x:550,y:140}]),
+    connect(contact,1,lamp,0,[{x:760,y:260},{x:760,y:400},{x:550,y:400}]),
+    connect(lamp,1,battery,1,[{x:760,y:500},{x:760,y:640},{x:350,y:640}]),
+  ],simulation:{version:1,code:''}};
+}
+
 function example(){let pi=make('pi',260,370),r=make('resistor',650,420),l=make('led',650,520);r.rotation=l.rotation=90;let wire=(a,ap,b,bp)=>({id:id(),a:{part:a.id,pin:String(ap)},b:{part:b.id,pin:String(bp)},color:'#23323b',bends:[]});return{version:2,title:translate('LED am Raspberry Pi'),parts:[pi,r,l],wires:[wire(pi,11,r,0),wire(r,1,l,0),wire(l,1,pi,25)]};}
+function validateSimulationSettings(settings){
+  if(!settings||typeof settings!=='object'||Array.isArray(settings))throw Error('Invalid simulation program');
+  if(settings.analysis!==undefined&&!['dc','python','transient'].includes(settings.analysis))throw Error('Invalid simulation analysis');
+  const o=settings.traceOptions;if(o===undefined)return;
+  if(!o||typeof o!=='object'||Array.isArray(o)||Object.keys(o).some(k=>!['duration','samples','initial','parts','switches'].includes(k)))throw Error('Invalid time-domain options');
+  if(o.duration!==undefined&&(!Number.isFinite(o.duration)||o.duration<1e-9||o.duration>1000)||o.samples!==undefined&&(!Number.isInteger(o.samples)||o.samples<2||o.samples>2001)||o.initial!==undefined&&typeof o.initial!=='boolean')throw Error('Invalid time-domain options');
+  if(o.parts!==undefined&&(!Array.isArray(o.parts)||!o.parts.length||o.parts.length>8||new Set(o.parts).size!==o.parts.length||o.parts.some(p=>typeof p!=='string'||p.length>200)))throw Error('Invalid trace components');
+  if(o.switches!==undefined&&(!o.switches||typeof o.switches!=='object'||Array.isArray(o.switches)||Object.keys(o.switches).length>200||Object.entries(o.switches).some(([k,v])=>k.length>200||typeof v!=='boolean')))throw Error('Invalid contact initial states');
+}
 function importDoc(raw){let d=structuredClone(raw);if(d.version===1){let map={Pi:'pi',R:'resistor',LED:'led','⊗':'lamp',SW:'switch',C:'capacitor',D:'diode',Q:'npn',K:'relay',M:'motor',BZ:'buzzer',BAT:'battery',PS:'supply',GND:'ground','●':'junction',IC:'custom',F:'fuse',J:'connector'};d.parts=d.parts.map(p=>({...make(map[p.symbol]||'custom',p.x+100,p.y+70),id:p.id,name:p.name,value:p.value,pins:p.symbol==='Pi'?[]:p.pins,piPins:p.symbol==='Pi'?Array.from({length:40},(_,i)=>i+1):[]}));d.wires=d.wires.map(w=>({...w,color:'#263238',bends:[],a:{...w.a,pin:String(w.a.pin+(d.parts.find(p=>p.id===w.a.part)?.kind==='pi'?1:0))},b:{...w.b,pin:String(w.b.pin+(d.parts.find(p=>p.id===w.b.part)?.kind==='pi'?1:0))}}));d.version=2;d.title=translate('Importierter Schaltplan');}
+if(d.simulation!==undefined)validateSimulationSettings(d.simulation);
 if(d.simulation!==undefined && (!d.simulation||d.simulation.version!==1||typeof d.simulation.code!=='string'||d.simulation.code.length>200000))throw Error('Invalid simulation program');
 if(d.version!==2||!Array.isArray(d.parts)||!Array.isArray(d.wires)||d.parts.length>200||d.wires.length>2000||typeof d.title!=='string'||d.title.length>200)throw Error(translate('Ungültiges oder zu großes Projekt.'));let ids=new Set();for(let p of d.parts){if(typeof p.id!=='string'||ids.has(p.id)||!catalog.some(t=>t.kind===p.kind)||![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000)||![0,90,180,270].includes(p.rotation)||typeof p.name!=='string'||p.name.length>200||typeof p.value!=='string'||p.value.length>500||!Array.isArray(p.pins)||p.pins.length>40||p.pins.some(s=>typeof s!=='string'||s.length>80))throw Error(translate('Ungültiges Bauteil.'));ids.add(p.id);if (p.color !== undefined && !hexColor(p.color) || ['hideName','hideValue'].some(key => p[key] !== undefined && typeof p[key] !== 'boolean')) throw Error(translate('Ungültiges Bauteil.'));
 validateParameters(p);
@@ -882,6 +1096,6 @@ if (p.symbol !== undefined) {
   p.symbol = symbol;
 }
 if(p.kind==='pi'&&(!Array.isArray(p.piPins)||!p.piPins.length||new Set(p.piPins).size!==p.piPins.length||p.piPins.some(n=>!Number.isInteger(n)||n<1||n>40)))throw Error(translate('Ungültige GPIO-Auswahl.'));if(p.kind!=='pi'&&!moduleKind(p.kind)&&p.pins.length!==catalog.find(t=>t.kind===p.kind).pins.length)throw Error(translate('Falsche Anzahl an Anschlüssen.'));if(moduleKind(p.kind)&&!p.symbol&&!p.pins.length)throw Error(translate('Mindestens ein Anschluss erforderlich.'));}ids=new Set();for(let w of d.wires){if(typeof w.id!=='string'||ids.has(w.id)||!w.a||!w.b||!endpoint(d,w.a)||!endpoint(d,w.b)||(w.manual!==undefined&&typeof w.manual!=='boolean')||!Array.isArray(w.bends)||w.bends.length>1000||w.bends.some(p=>![p.x,p.y].every(n=>Number.isFinite(n)&&Math.abs(n)<20000))||!/^#[0-9a-f]{6}$/i.test(w.color))throw Error(translate('Ungültige Leitung.'));ids.add(w.id);}return d;}
-const api={categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
+const api={motorExample,counterExample,busExample,adcExample,deviceMarkup,contactBody,rcExample,transistorExample,lampExample,categories,template,parametersFor,validateParameters,simulationInfo,simulationModels,GRID_SIZE,grid,readSymbol,shapeMarkup,symbolSVG,makeSymbol,pins,catalog,esc,id,body,icon,make,piHeight,moduleKind,ports,endpoint,rect,route,routes,path,orthogonal,sameEnd,samePoint,moveSegment,moveCorner,splitPoint,splitWire,selfOverlap,overlapLength,darkCanvasColors,drawPart,bounds,svg,blankProject,tourExample,example,importDoc};if(typeof module!=='undefined')module.exports=api;root.PiWire=api;
 })(typeof window==='undefined'?globalThis:window);
 
