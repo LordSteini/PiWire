@@ -340,6 +340,13 @@ const messages = {
 };
 
 const catalogMessages = {
+  "Restart now": "Jetzt neu starten", "Later": "Später",
+  "Downloading update in the background…": "Update wird im Hintergrund geladen …",
+  "Preparing update…": "Update wird vorbereitet …", "Installing update…": "Update wird installiert …",
+  "Update ready. Restart now or keep working.": "Update ist bereit. Jetzt neu starten oder weiterarbeiten.",
+  "Update failed: {0}": "Update fehlgeschlagen: {0}",
+  "Accent colour": "Akzentfarbe",
+  "Default colour": "Standardfarbe",
   "Compare components (up to 8)": "Bauteile vergleichen (bis zu 8)",
   "Measured curves": "Messkurven",
   "Choose at most eight components.": "Wähle höchstens acht Bauteile.",

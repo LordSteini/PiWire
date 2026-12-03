@@ -1,6 +1,16 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 module.exports=async function checkSettings(page,directory){
-  await page.evaluate(()=>showProject(C.motorExample()));
+  await page.evaluate(()=>{showProject(C.motorExample());openSettings();});
+  await page.locator('[data-settings-page="general"]').click();
+  await page.locator('#accentColorSetting').fill('#8050dd');await page.locator('#accentColorSetting').dispatchEvent('change');
+  await page.waitForFunction(()=>preferences.accentColor==='#8050dd');
+  assert(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--accent').length>0));
+  await page.locator('input[name="appearance"][value="dark"]').check();await page.waitForFunction(()=>preferences.appearance==='dark');
+  await page.screenshot({path:path.join(directory,'19-custom-accent-dark.png')});
+  await page.locator('input[name="appearance"][value="light"]').check();await page.waitForFunction(()=>preferences.appearance==='light');
+  await page.locator('#resetAccent').click();await page.waitForFunction(()=>preferences.accentColor==='');
+  assert.equal(await page.evaluate(()=>document.documentElement.style.getPropertyValue('--accent')),'');
+  await page.locator('#closeSettings').click();
   const recovery=await page.evaluate(async()=>{
     await recoveryWrite;const data=C.motorExample();data.title='Recovery integration check';
     await writeRecovery(JSON.stringify(data));const restored=C.importDoc(JSON.parse(await native('recoveryRead')));

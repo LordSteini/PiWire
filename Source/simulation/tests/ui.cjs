@@ -32,6 +32,7 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     await require('./completion-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
     await require('./settings-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
     await require('./workflow-ui.cjs')(application,page,path.resolve(__dirname,'../../build/simulation-review'),temporary);
+    await require('./updater-ui.cjs')(application,page,path.resolve(__dirname,'../../build/simulation-review'));
     await page.evaluate(()=>window.openExternalProject(JSON.stringify(C.tourExample())));
     await page.locator('#simulateMode').click();
     await page.locator('#simulationExecution').selectOption('python');

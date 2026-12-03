@@ -101,3 +101,7 @@ Die Schaltungsbeispiele für RC, Motor und Takt/Zähler laufen im Modus Zeitverl
 ### Messkurven vergleichen und Live-Eingaben
 
 Im Zeitverlauf lassen sich bis zu acht Bauteile vergleichen und die gemessenen Daten als CSV exportieren. Klicke in die Kurve oder nutze den Zeitzeiger; bei fokussierter Kurve wechseln Links/Rechts zwischen Stützstellen, Pos1/Ende zum ersten/letzten Wert. Im laufenden DC-/Python-Versuch lassen sich Potistellung, Temperatur, Licht und Sensorspannung ändern. Diese Werte gelten nur bis Stop/Reset und ändern die gespeicherte Zeichnung nicht. Sensoren behalten ihre Wandlungszeiten bei. [Vollständige Anleitung (Englisch)](simulation-workflow.md).
+
+### Akzentfarbe und Updates
+
+Unter Allgemein lässt sich die Akzentfarbe wählen und zurücksetzen. Update lädt und prüft das Paket im Hintergrund. Danach sind „Jetzt neu starten“ oder „Später“ möglich; beim Neustart gilt weiterhin der Speichern-/Abbrechen-Dialog. DEB-Updates können eine Systemfreigabe benötigen. [Installationswege und Grenzen (Englisch)](in-place-updates.md).

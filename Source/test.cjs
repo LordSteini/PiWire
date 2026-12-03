@@ -141,3 +141,7 @@ console.log('PASS: platform-specific release selection, AppImage preference and 
 require('./catalog.test.cjs');
 
 require('./tests/trace-data.cjs');
+
+require("./tests/theme.cjs");
+
+require("./tests/update-download.cjs").catch(error=>{console.error(error);process.exitCode=1;});

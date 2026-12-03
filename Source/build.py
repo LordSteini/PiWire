@@ -28,6 +28,7 @@ if platform in ('mac','mac-dev'):
                   '-Xlinker','-e','-Xlinker','_NSExtensionMain','-o',str(out/('thumbnail-'+arch))],check=True)
  subprocess.run(['lipo','-create',str(out/'arm64'),str(out/'x86_64'),'-output',str(app/'MacOS/PiWire2')],check=True)
  shutil.copy(base/'Info.plist',app/'Info.plist');shutil.copy(base/'AppIcon.icns',app/'Resources/AppIcon.icns');shutil.copytree(base/'web',app/'Resources/web',dirs_exist_ok=True)
+ shutil.copytree(base/'updater',app/'Resources/updater',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
  shutil.copy(base/'packaging/PiWireDocument.icns',app/'Resources/PiWireDocument.icns')
  shutil.rmtree(app/'Resources/simulation',ignore_errors=True)
  shutil.copytree(base/'simulation',app/'Resources/simulation',ignore=shutil.ignore_patterns('__pycache__','tests','.empty'))
@@ -107,6 +108,7 @@ elif platform in ['windows','linux']:
  launcher='Diagnose-PiWire.cmd' if platform=='windows' else 'start-piwire.sh'
  shutil.copy2(base/'launchers'/launcher,out/launcher)
  shutil.copytree(base/'web',dest/'web',dirs_exist_ok=True)
+ shutil.copytree(base/'updater',dest/'updater',dirs_exist_ok=True,ignore=shutil.ignore_patterns('__pycache__'))
  shutil.rmtree(dest/'simulation',ignore_errors=True)
  shutil.copytree(base/'simulation',dest/'simulation',ignore=shutil.ignore_patterns('__pycache__','tests'))
  subprocess.run([sys.executable,str(base/'mcp/stage.py'),str(dest/'mcp'),'win-x64' if platform=='windows' else 'linux-x64'],check=True)

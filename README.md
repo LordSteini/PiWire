@@ -67,3 +67,5 @@ Source builds require Node.js and npm to stage the MCP dependencies. The macOS b
 
 
 Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](docs/simulation-workflow.md).
+
+Choose a custom accent colour and prepare verified updates in the background, then restart now or later. [Appearance, in-place update workflow and supported package layouts](docs/in-place-updates.md).

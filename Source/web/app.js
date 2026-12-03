@@ -12,16 +12,17 @@ let diagramPalette;
 
 function setEditorAppearance(appearance) {
   const root = document.documentElement;
-  if (root.dataset.appearance === appearance) return;
+
   root.dataset.appearance = appearance;
-  if (appearance === 'dark') {
+  PiWireTheme.apply(root,preferences?.accentColor,appearance==='dark');
+  if (appearance === 'dark'||preferences?.accentColor) {
     const style = getComputedStyle(root);
     diagramPalette = {
       ink: style.getPropertyValue('--diagram-ink').trim(),
       part: style.getPropertyValue('--diagram-part').trim(),
       selected: style.getPropertyValue('--diagram-selected').trim(),
       accent: style.getPropertyValue('--diagram-accent').trim(),
-      displayColor: C.darkCanvasColors(style.getPropertyValue('--canvas-color').trim()),
+      displayColor: appearance==='dark'?C.darkCanvasColors(style.getPropertyValue('--canvas-color').trim()):undefined,
     };
   } else {
     diagramPalette = undefined;
@@ -500,6 +501,9 @@ function scheduleRecovery() {
 
 async function restoreStartupProject() {
   try {
+    const updated=await native('updateProject').catch(()=>null);
+    if(updated?.text&&doc===startupProject&&!dirtyState){await native('opened');showProject(C.importDoc(JSON.parse(updated.text)));return;}
+
     const recovery = preferences.recoverProjects !== false && await native('recoveryRead').catch(error => {
       toast(error.message);
       return null;
@@ -593,12 +597,12 @@ async function exportFile(type){try{let svg=C.svg(doc,{printing:true});let r=awa
 $('exportPDF').onclick=()=>exportFile('pdf');$('exportSVG').onclick=()=>exportFile('svg');$('fit').onclick=fit;$('zoomIn').onclick=()=>zoom(.85);$('zoomOut').onclick=()=>zoom(1.15);$('help').onclick=()=>$('helpDialog').showModal();$('closeHelp').onclick=()=>$('helpDialog').close();
 window.onkeydown=e=>{if(tourPreview){if(e.key==='Escape'){e.preventDefault();finishTour()}return;}if(document.querySelector('dialog[open]')||['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;if(e.metaKey||e.ctrlKey){let k=e.key.toLowerCase();if (['c','v'].includes(k) && window.componentClipboard(k==='c'?'copyComponent':'pasteComponent')) e.preventDefault();
 if(['s','z','d','o','n'].includes(k)){e.preventDefault();if(k==='s')$(e.shiftKey?'saveAs':'save').click();if(k==='z')e.shiftKey?redoAction():undoAction();if(k==='d')duplicate();if(k==='o')$('open').click();if(k==='n')$('new').click();}}else if(e.key==='F2'){e.preventDefault();renameProjectOrPart(doc.parts.find(p=>p.id===selected))}else if(e.key==='Escape'){cancelWire()}else if(e.key==='Delete'||e.key==='Backspace'){e.preventDefault();remove()}else if(e.key.toLowerCase()==='r')rotate()};
-window.requestClose = async () => {
+window.requestClose = async (action='close') => {
   try {
     if (tourPreview) finishTour();
     if (!await mayDiscard()) return;
     await writeRecovery(null);
-    await native('close');
+    await native(action,{resume:action==='restartUpdate'&&JSON.stringify(doc)===saved?JSON.stringify(doc):null});
   } catch (error) {
     toast(error.message);
   }

@@ -9,6 +9,7 @@ const defaults = {
   updateFailures: 0,
   skippedVersion: '',
   appearance: 'light',
+  accentColor: '',
   showGrid: true,
   showSimulationReadings: true,
   pythonEditorSize: 12,
@@ -53,6 +54,7 @@ function preferences(changes = {}) {
   for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen', 'showGrid', 'showSimulationReadings', 'pythonWrap', 'recoverProjects', 'mcpPython']) {
     if (typeof changes[key] === 'boolean') settings[key] = changes[key];
   }
+  if(typeof changes.accentColor==='string'&&(changes.accentColor===''||/^#[0-9a-f]{6}$/i.test(changes.accentColor)))settings.accentColor=changes.accentColor.toLowerCase();
   if (['system', 'light', 'dark'].includes(changes.appearance)) settings.appearance = changes.appearance;
   if (['dots', 'tiles', 'none'].includes(changes.gridStyle)) {
     settings.gridStyle = changes.gridStyle;
