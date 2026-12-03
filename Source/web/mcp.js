@@ -123,6 +123,13 @@ async function handleMcpRequest({id, action, data}) {
       if (!await save(false, {mcpId: id, ...(data.path ? {mcpPath: data.path} : {})})) throw Error('Save was cancelled');
       return {revision: checkMcpRevision(share), dirty: JSON.stringify(doc) !== saved};
     }
+    case 'simulation_trace_csv': {
+      if(!traceData)throw Error('Calculate a time-domain run first');
+      return {csv:PiWireTrace.csv(traceData),revision};
+    }
+    case 'simulation_input': {
+      const epoch=simulationEpoch,result=await simulationCall('input',data);if(epoch===simulationEpoch)simulationResult(result);return mcpSimulationState();
+    }
     case 'simulation_bus': {
       const result=await simulationCall('bus',data);simulationResult(await simulationCall('poll'));return {result};
     }

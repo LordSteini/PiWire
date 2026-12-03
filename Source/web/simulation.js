@@ -109,7 +109,7 @@ function simulationPaint() {
       const contactReady=!!(state.active&&state.nodes)||$('simulationExecution').value==='transient'&&!simulationBusy;
       group.setAttribute('role','button');group.setAttribute('tabindex',contactReady?'0':'-1');group.setAttribute('aria-disabled',String(!contactReady));
       group.setAttribute('aria-label',part.name);group.setAttribute('aria-pressed',String(!!state.switches?.[part.id]));
-      const actuated=!!state.switches?.[part.id];
+      const actuated=!!(state.switches?.[part.id]??($('simulationExecution').value==='transient'?traceSwitches[part.id]:false));
       if(actuated)group.classList.add('simulation-closed');
       const symbol=group.querySelector('.part-symbol');if(symbol)symbol.innerHTML=C.contactBody(part.kind,actuated);
     }

@@ -58,9 +58,11 @@
     <label><input id="traceInitial" type="checkbox" checked> <span data-i18n="Use stored initial conditions">Use stored initial conditions</span></label>
     <p class="muted" data-i18n="Choose initial contact states in the drawing. Run calculates a finite time interval without executing Python.">Choose initial contact states in the drawing. Run calculates a finite time interval without executing Python.</p>
     <label><span data-i18n="Measured component">Measured component</span><select id="tracePart"></select></label>
+    <details id="traceCompare"><summary data-i18n="Compare components (up to 8)">Compare components (up to 8)</summary><div id="traceParts"></div></details><p id="traceNotice" role="status" class="muted"></p>
     <label><span data-i18n="Quantity">Quantity</span><select id="traceQuantity"><option value="voltage" data-i18n="Voltage">Voltage</option><option value="current" data-i18n="Current">Current</option><option value="power" data-i18n="Power">Power</option></select></label>
-    <div id="traceView" hidden><div id="tracePlot"></div><label><span data-i18n="Time cursor">Time cursor</span><input id="traceCursor" type="range" min="0" max="500" value="500" step="1"></label><output id="traceTime"></output></div>
+    <div id="traceView" hidden><div id="tracePlot" tabindex="0" role="group" data-i18n-label="Measured curves" aria-label="Measured curves"></div><div id="traceLegend"></div><button id="traceExport" data-i18n="Export measurements (CSV)">Export measurements (CSV)</button><label><span data-i18n="Time cursor">Time cursor</span><input id="traceCursor" type="range" min="0" max="500" value="500" step="1"></label><output id="traceTime"></output></div>
   </section>
+  <details id="liveInputPanel" hidden open><summary data-i18n="Live inputs">Live inputs</summary><p class="muted" data-i18n="Changes affect this run only. Sensor conversion intervals still apply.">Changes affect this run only. Sensor conversion intervals still apply.</p><div id="liveInputs"></div><p id="liveInputMessage" role="status" class="muted"></p></details>
   <div id="simulationPythonControls">
   <div class="simulation-code-actions"><button id="openPython" data-i18n="Python öffnen …">Python öffnen …</button><button id="savePython" data-i18n="Python speichern …">Python speichern …</button></div>
   <label for="simulationExample" data-i18n="Beispielprogramm">Beispielprogramm</label>
@@ -305,5 +307,5 @@
     <button id="tourNext" class="primary" data-i18n="Weiter">Weiter</button>
   </div>
 </section>
-<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="project-edit.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="transient.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script><script src="mcp.js"></script></body></html>
+<div id="toast" role="status"></div><script src="i18n.js"></script><script src="core.js"></script><script src="project-edit.js"></script><script src="simulation-core.js"></script><script src="app.js"></script><script src="simulation.js"></script><script src="trace-data.js"></script><script src="transient.js"></script><script src="simulation-inputs.js"></script><script src="symbols.js"></script><script src="tour.js"></script><script src="updates.js"></script><script src="mcp.js"></script></body></html>
 

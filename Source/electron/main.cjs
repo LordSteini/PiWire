@@ -148,6 +148,13 @@ case 'openPython': {
   if((await fs.stat(location)).size>200000)throw Error(label('Pythondatei zu groß (max. 200 KB).','Python file is too large (max. 200 KB).'));
   return {text:await fs.readFile(location,'utf8'),name:path.basename(location)};
 }
+case 'saveTraceCSV': {
+  if(typeof data.text!=='string'||Buffer.byteLength(data.text)>8_000_000)throw Error('Invalid trace export');
+  const target=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name||'measurements')+'.csv',filters:[{name:'CSV',extensions:['csv']}]});
+  if(target.canceled)return false;
+  const temporary=target.filePath+'.tmp-'+process.pid;
+  await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
+}
 case 'savePython': {
   if(typeof data.text!=='string'||Buffer.byteLength(data.text)>200000)throw Error('Invalid Python program');
   const target=await dialog.showSaveDialog(win,{defaultPath:safeName(data.name||'program')+'.py',filters:[{name:'Python',extensions:['py']}]});
@@ -156,7 +163,7 @@ case 'savePython': {
   await fs.writeFile(temporary,data.text,'utf8');await fs.rename(temporary,target.filePath);return true;
 }
 case 'simulation': {
-  if (!['status','start','stop','poll','switch','reset','transient','trace_point','bus'].includes(data.action)) throw Error('Invalid simulation action');
+  if (!['status','start','stop','poll','switch','reset','transient','trace_point','bus','input'].includes(data.action)) throw Error('Invalid simulation action');
   return simulation.request(data.action, data.payload || {});
 }
 case 'copyComponent': {

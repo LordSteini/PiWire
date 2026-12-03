@@ -85,3 +85,5 @@ Builds pin/checksum Python and ngspice sources and retain notices/source archive
 ## Time domain, loads, logic and functional buses
 
 Use the execution selector for DC, Python or Time domain. The RC, motor, counter, temperature/OLED and ADC examples ship with the application. [Full instructions, electrical equations, virtual rails, functional device commands and scheduling limits](simulation-completion.md).
+
+Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](simulation-workflow.md).

@@ -77,3 +77,5 @@ The `transistor` project template creates a Pi-free potentiometer-controlled LED
 ## Time-domain and functional bus tools
 
 `simulation_transient` accepts a target/revision and bounded options (`duration`, `samples`, `initial`, `parts`, `switches`); `simulation_trace_point` selects an index and returns all measurements from that time. `simulation_bus` accepts an I²C/SPI/UART transaction in an active DC/Python session, including a shared live document. Its request contains `protocol` and applicable `operation`, `bus`, `device`, `address`, `write`, `read`, `mode`, `speed`. Stop clears the session. Circuit templates include `rc`, `motor`, `logic`, `bus`, `adc`. [Model and API limits](simulation-completion.md).
+
+`simulation_input` changes a whitelisted environment parameter in an active DC/Python session without editing the drawing. `simulation_trace_csv` returns sampled measurements as CSV, including after moving the cursor. Both support file targets and shared live documents. [Contracts, units and lifecycle](simulation-workflow.md).

@@ -8,6 +8,7 @@ import C from '../web/core.js';
 import i18n from '../web/i18n.js';
 import Edit from '../web/project-edit.js';
 import Topology from '../web/simulation-core.js';
+import TraceData from '../web/trace-data.js';
 import {Workspace, canonicalWorkspace, conflict} from './workspace.mjs';
 import {PythonHost} from './python.mjs';
 import {LiveEditor} from './live.mjs';
@@ -235,6 +236,17 @@ function createServer(workspace, python, live, version) {
     const run=running.get(args.target.path);if(!run)throw Error('Start a live simulation first');
     const result=await run.host.request('bus',args.request);run.snapshot=await run.host.request('poll');return {result,revision:run.revision};
   }),true,true);
+  tool('simulation_input','Change a whitelisted environment input in the active DC/Python run only; the saved project is unchanged. Sensor conversion intervals still apply.',{...statusTarget,part:id,parameter:z.enum(['position','temperature','illuminance','outputVoltage']),value:z.number().finite()},args=>serial(async()=>{
+    const request={part:args.part,parameter:args.parameter,value:args.value};
+    if(args.target.document)return live.request(args.target.document,'simulation_input',request);
+    const run=running.get(args.target.path);if(!run)throw Error('Start a live simulation first');
+    run.snapshot=await run.host.request('input',request);return {...run.snapshot,revision:run.revision};
+  }),true,true);
+  tool('simulation_trace_csv','Return full-precision sampled measurements as CSV with SI units, component names and IDs. Requires a calculated native time-domain trace.',statusTarget,args=>serial(async()=>{
+    if(args.target.document)return live.request(args.target.document,'simulation_trace_csv');
+    const run=running.get(args.target.path);if(!run?.trace)throw Error('Calculate a time-domain run first');
+    return {csv:TraceData.csv(run.trace),revision:run.revision};
+  }));
   tool('simulation_transient','Calculate a finite native ngspice time-domain trace without executing Python. Explicit initial values are used by default. Choose 1–8 measured parts and inspect any sample with simulation_trace_point.',{...statusTarget,revision:rev,options:traceOptions.optional()},args=>serial(async()=>{
     if(args.target.document)return live.request(args.target.document,'simulation_transient',{revision:args.revision,options:args.options});
     const data=await readProject(args.target);if(data.revision!==args.revision)throw conflict();
@@ -243,7 +255,7 @@ function createServer(workspace, python, live, version) {
     const host=previous?.host??new PythonHost(workspace.root);running.delete(data.path);
     try{
       const snapshot=await host.request('transient',{circuit:Topology.compile(data.project),options:args.options??data.project.simulation?.traceOptions??{}});
-      running.set(data.path,{host,snapshot,project:data.project,revision:data.revision});return {...snapshot,revision:data.revision};
+      running.set(data.path,{host,snapshot,trace:snapshot.trace,project:data.project,revision:data.revision});return {...snapshot,revision:data.revision};
     }catch(error){await host.close();throw error;}
   }),true,true);
   tool('simulation_start', 'Explicitly run the selected project in DC-only or Python mode. In Python mode use embedded code, or a .py file in the workspace.', {

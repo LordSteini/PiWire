@@ -292,6 +292,11 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             guard size <= 200_000 else { reply(id, error: text("Pythondatei zu groß (max. 200 KB).", "Python file is too large (max. 200 KB).")); return }
             let code = try String(contentsOf: url, encoding: .utf8)
             reply(id, ["text": code, "name": url.lastPathComponent])
+        case "saveTraceCSV":
+            guard let csv = data["text"] as? String, csv.utf8.count <= 8_000_000 else { reply(id, error: "Invalid trace export"); return }
+            guard let destination = await savePanel(data["name"] as? String ?? "measurements", extension: "csv") else { reply(id, false); return }
+            try csv.write(to: destination, atomically: true, encoding: .utf8)
+            reply(id, true)
         case "savePython":
             guard let code = data["text"] as? String, code.utf8.count <= 200_000 else { reply(id, error: "Invalid Python program"); return }
             guard let destination = await savePanel(data["name"] as? String ?? "program", extension: "py") else { reply(id, false); return }
@@ -299,7 +304,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             reply(id, true)
         case "simulation":
             guard let command = data["action"] as? String,
-                  ["status", "start", "stop", "poll", "switch", "reset", "transient", "trace_point", "bus"].contains(command) else {
+                  ["status", "start", "stop", "poll", "switch", "reset", "transient", "trace_point", "bus", "input"].contains(command) else {
                 reply(id, error: "Invalid simulation action")
                 return
             }

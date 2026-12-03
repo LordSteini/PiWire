@@ -95,3 +95,5 @@ Load the potentiometer–transistor example in Simulation. To change the LED cur
 ### Time domain and functional modules
 
 Choose the RC, motor or clock/counter circuit example and Run in Time domain. Select a quantity and move the plot cursor to inspect all components at that instant. The I²C temperature/OLED and SPI ADC examples run real Python against powered, wired functional module models. [Full model and API contracts](simulation-completion.md). Python and finite time-domain runs are separate.
+
+Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](simulation-workflow.md).

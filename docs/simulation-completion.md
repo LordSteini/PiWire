@@ -50,11 +50,11 @@ Included Python interfaces: `smbus` / `smbus2.SMBus(1)`, byte/word/block operati
 
 DC/Python recalculates operating points, including averaged GPIO PWM. A DC capacitor is open at equilibrium. A configured clock generates cycles only in Time domain. The separate finite transient mode executes native `.tran` without a Python worker. Concurrent Python/time-domain scheduling, mid-trace contact editing and serial timing are future work.
 
-Bounds: 1 ns–1000 s, 2–2001 displayed samples, up to 8 traced components through MCP (one selected by the UI), 10000 source cycles, 500000 raw scalar values, 32 MiB raw output and a 15 s solver deadline. Transport allows 30 s for parsing/sampling too. The first native stored point may be slightly later than zero; its actual timestamp is retained. Large or stiff circuits can exceed these bounds and report an error. Solver failures and invalid replacement runs discard stale results.
+Bounds: 1 ns–1000 s, 2–2001 displayed samples, up to 8 traced components through MCP (up to eight selected by the UI), 10000 source cycles, 500000 raw scalar values, 32 MiB raw output and a 15 s solver deadline. Transport allows 30 s for parsing/sampling too. The first native stored point may be slightly later than zero; its actual timestamp is retained. Large or stiff circuits can exceed these bounds and report an error. Solver failures and invalid replacement runs discard stale results.
 
 ## Verification
 
-92 Python/ngspice tests cover DC and native transient calculation of the complete default catalog, analytical RC/RL references, stored energy, transformer isolation, dependent sources, contacts, motor startup, relay hysteresis, fuse trip, semiconductor/analog and logic comparison circuits, bus frames, conversion timing and power/wiring failures. Real Python worker tests exercise smbus2, spidev, serial and GPIO Zero MCP3008. Editor/topology and MCP suites additionally check schema parity, save/load, actual plots/cursor, examples, display rendering and session cleanup. The release-verification workflow runs native runtimes on Linux, Windows and both Mac architectures and verifies EXE, DEB/AppImage and universal DMG packages without publishing a release.
+The milestone 3 Python/ngspice tests cover DC and native transient calculation of the complete default catalog, analytical RC/RL references, stored energy, transformer isolation, dependent sources, contacts, motor startup, relay hysteresis, fuse trip, semiconductor/analog and logic comparison circuits, bus frames, conversion timing and power/wiring failures. Real Python worker tests exercise smbus2, spidev, serial and GPIO Zero MCP3008. Editor/topology and MCP suites additionally check schema parity, save/load, actual plots/cursor, examples, display rendering and session cleanup. The release-verification workflow runs native runtimes on Linux, Windows and both Mac architectures and verifies EXE, DEB/AppImage and universal DMG packages without publishing a release.
 
 ## References
 
@@ -62,3 +62,5 @@ Bounds: 1 ns–1000 s, 2–2001 displayed samples, up to 8 traced components thr
 - [MCP3008 data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/21295d.pdf), [MCP4725 data sheet](https://ww1.microchip.com/downloads/en/DeviceDoc/MCP4725-Data-Sheet-20002039E.pdf).
 - [TMP102 data sheet](https://www.ti.com/lit/ds/symlink/tmp102.pdf), [ROHM BH1750 data sheet](https://cdn.velleman.eu/downloads/29/infosheets/bh1750fvi-e_datasheet.pdf).
 - [Solomon Systech SSD1306](https://www.solomon-systech.com/en/product/SSD1306), [Toshiba TB6612FNG data sheet](https://toshiba.semicon-storage.com/info/docget.jsp?did=10660&prodName=TB6612FNG).
+
+[Milestone 4: measurement comparison, CSV and live inputs](simulation-workflow.md).

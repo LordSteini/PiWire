@@ -97,3 +97,7 @@ Lade in der Simulation das Beispiel Potentiometer–Transistor. Um den LED-Strom
 ### Zeitverläufe und funktionale Module
 
 Die Schaltungsbeispiele für RC, Motor und Takt/Zähler laufen im Modus Zeitverlauf. Wähle eine Messgröße und verschiebe den Cursor, um alle Bauteile zum gleichen Zeitpunkt zu betrachten. Die Beispiele für I²C-Temperatur/OLED und SPI-ADC führen Python mit versorgten, korrekt verdrahteten Modulmodellen aus. 87 Vorlagen besitzen elektrische Modelle, acht funktionale Busmodelle; eigene Symbole benötigen eine Modellzuordnung. Python und endliche Zeitverläufe laufen getrennt. Busbits werden nicht zeitgenau simuliert. [Verbindliche Modellgrenzen und API-Umfang (Englisch)](simulation-completion.md).
+
+### Messkurven vergleichen und Live-Eingaben
+
+Im Zeitverlauf lassen sich bis zu acht Bauteile vergleichen und die gemessenen Daten als CSV exportieren. Klicke in die Kurve oder nutze den Zeitzeiger; bei fokussierter Kurve wechseln Links/Rechts zwischen Stützstellen, Pos1/Ende zum ersten/letzten Wert. Im laufenden DC-/Python-Versuch lassen sich Potistellung, Temperatur, Licht und Sensorspannung ändern. Diese Werte gelten nur bis Stop/Reset und ändern die gespeicherte Zeichnung nicht. Sensoren behalten ihre Wandlungszeiten bei. [Vollständige Anleitung (Englisch)](simulation-workflow.md).

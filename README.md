@@ -65,3 +65,5 @@ Source builds require Node.js and npm to stage the MCP dependencies. The macOS b
 
 [MIT License](LICENSE)
 
+
+Compare up to eight measured curves, export full-precision CSV and change environmental inputs during DC/Python runs. [Measurement and live-input workflow](docs/simulation-workflow.md).

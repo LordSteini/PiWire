@@ -183,6 +183,6 @@ Named devices are functional connection templates. VCC/GND/OUT may normalize dev
 1. Catalog milestone: 96 templates, categories, properties and explicit model coverage.
 2. Simulation hardening: complete-model preflight, Pi-free battery/switch/lamp workflow, lamp model, isolated voltage references and failure-state cleanup.
 3. Model coverage complete within this catalog: electrical/time-domain models, stateful loads, logic and eight functional bus devices. See [contracts and limits](simulation-completion.md).
-4. Improve plots and workflow. Net labels, bus routing, hierarchical schematics and automatic relay assembly linkage are separate editor work.
+4. Measurement comparison, CSV export and ephemeral live environment inputs: [workflow](simulation-workflow.md). Net labels, bus routing, hierarchical schematics and automatic relay assembly linkage are separate editor work.
 
 An unassigned custom symbol still blocks calculation. Functional bus support is distinct from serial waveform simulation. The desktop and MCP never calculate a partial circuit while silently omitting these parts.

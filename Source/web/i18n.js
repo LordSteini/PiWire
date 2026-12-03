@@ -320,6 +320,14 @@ const messages = {
 };
 
 const catalogMessages = {
+  "Compare components (up to 8)": "Bauteile vergleichen (bis zu 8)",
+  "Measured curves": "Messkurven",
+  "Choose at most eight components.": "Wähle höchstens acht Bauteile.",
+  "Run again to measure the selected components.": "Erneut starten, um die gewählten Bauteile zu messen.",
+  "Export measurements (CSV)": "Messdaten exportieren (CSV)",
+  "Live inputs": "Live-Eingaben",
+  "Apply to run": "Im Lauf übernehmen",
+  "Changes affect this run only. Sensor conversion intervals still apply.": "Änderungen gelten nur für diesen Lauf. Sensoren behalten ihre Wandlungszeiten bei.",
   "Circuit example": "Schaltungsbeispiel",
   "Load example": "Beispiel laden",
   "Motor startup": "Motoranlauf",

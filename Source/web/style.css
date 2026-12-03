@@ -486,3 +486,8 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 .terminal-readings {font-weight:normal}.terminal-readings div,.terminal-readings small {display:block;white-space:nowrap;font-size:10px}.simulation-example-actions {display:flex;flex-direction:column;gap:6px}
 
 #tracePlot svg {width:100%;height:auto;color:var(--ink)}#tracePlot text {fill:currentColor;font:11px system-ui}.trace-axis {stroke:currentColor;fill:none;stroke-width:1}.trace-line {stroke:#078a78;fill:none;stroke-width:2}.trace-cursor {stroke:#cb8b20;stroke-dasharray:3 3;fill:none}#traceCursor {width:100%}#traceTime {font-family:monospace;font-size:11px}
+
+#transientControls select {width:100%;padding:8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);color:var(--text)}
+.trace-choice {display:flex;flex-direction:row;align-items:center;gap:7px;margin:6px 0}.trace-choice input {width:auto}.trace-swatch {display:inline-block;width:12px;height:3px;margin-right:6px;vertical-align:middle}
+#traceLegend {font:11px/1.6 monospace;margin:8px 0}#tracePlot {cursor:crosshair}#tracePlot:focus-visible {outline:2px solid var(--accent);outline-offset:3px}#traceExport {width:100%;margin:4px 0 8px}
+.live-input {margin:12px 0}.live-input label {display:block}.live-input input {width:100%;margin:5px 0}.live-input button {width:100%}#traceCompare {margin:12px 0}

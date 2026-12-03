@@ -11,6 +11,7 @@ from engine import Circuit, executable
 from transient import Trace
 import extended_models
 import functional_models
+import inputs
 
 sys.path.insert(0,str(Path(__file__).parent/'vendor'))
 
@@ -50,14 +51,14 @@ class Host:
             self.active=True;self.failure=None
             if data.get('dc') or not code.strip():
                 self.state='running'
-                return {**candidate.snapshot(),'state':self.state,'active':True,'console':'','errorLine':None}
+                return {**candidate.snapshot(),'inputs':inputs.values(candidate),'state':self.state,'active':True,'console':'','errorLine':None}
             workspace=data.get('workspace')
             self.worker=subprocess.Popen([sys.executable,'-u',str(Path(__file__).with_name('worker.py'))],cwd=workspace,stdin=subprocess.PIPE,stdout=subprocess.PIPE,text=True,encoding='utf-8',bufsize=1,start_new_session=os.name != 'nt',creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
             child=self.worker;generation=self.generation
             child.stdin.write(json.dumps({'code':code,'workspace':workspace})+'\n');child.stdin.flush()
             self.state='running'
             threading.Thread(target=self.consume,args=(child,generation),daemon=True).start()
-        with self.lock:return {**self.circuit.snapshot(),'state':self.state,'active':True,'console':'','errorLine':self.error_line}
+        with self.lock:return {**self.circuit.snapshot(),'inputs':inputs.values(self.circuit),'state':self.state,'active':True,'console':'','errorLine':self.error_line}
     def consume(self,child,generation):
         try:
             for line in child.stdout:
@@ -86,7 +87,7 @@ class Host:
                 self.logs.append(str(error)+'\n')
                 result={'gpio':[],'measurements':[],'warnings':[],'switches':{}}
             logs=''.join(self.logs);self.logs=[]
-            return {**result,'state':self.state,'active':self.active,'console':logs,'errorLine':self.error_line,'failure':self.failure}
+            return {**result,'inputs':inputs.values(self.circuit) if self.circuit and self.active else {},'state':self.state,'active':self.active,'console':logs,'errorLine':self.error_line,'failure':self.failure}
     def action(self,action,data):
         if action=='status':return {'ngspice':bool(executable()),'gpiozero':importlib.util.find_spec('gpiozero') is not None,'python':sys.version.split()[0],'modes':['dc','python','transient'],'buses':['i2c','spi','uart']}
         if action=='start':return self.start(data)
@@ -100,6 +101,11 @@ class Host:
                     return {**trace.result(),'state':'completed','active':False,'console':'','errorLine':None}
                 except Exception:
                     self.stop();raise
+        if action=='input':
+            with self.lock:
+                if not self.circuit or not self.active:raise ValueError('Start a live DC/Python circuit before changing inputs')
+                inputs.apply(self.circuit,data)
+                return self.poll()
         if action=='bus':
             with self.lock:
                 if not self.circuit or not self.active:raise ValueError('Start a live DC/Python circuit before bus transfers')
