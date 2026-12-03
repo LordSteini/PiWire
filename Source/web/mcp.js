@@ -128,7 +128,7 @@ async function handleMcpRequest({id, action, data}) {
       return {csv:PiWireTrace.csv(traceData),revision};
     }
     case 'simulation_input': {
-      const epoch=simulationEpoch,result=await simulationCall('input',data);if(epoch===simulationEpoch)simulationResult(result);return mcpSimulationState();
+      const epoch=simulationEpoch,{part,parameter,value}=data,result=await simulationCall('input',{part,parameter,value});if(epoch===simulationEpoch)simulationResult(result);return mcpSimulationState();
     }
     case 'simulation_bus': {
       const result=await simulationCall('bus',data);simulationResult(await simulationCall('poll'));return {result};

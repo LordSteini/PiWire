@@ -135,6 +135,26 @@ async function liveEditor(application,page,executable,workspace,projectFile,stat
     await page.waitForFunction(()=>simulationState.gpio.some(pin=>pin.bcm===17&&pin.high));
     const stopped=await call('simulation_stop',{target});
     assert.equal(stopped.state,'idle');
+    async function replaceShared(exampleFile){
+      const current=await call('project_read',{target});
+      const example=JSON.parse(fs.readFileSync(path.resolve(__dirname,'../../'+exampleFile),'utf8'));
+      const operations=[...current.project.parts.map(p=>({op:'remove_part',id:p.id})),
+        ...example.parts.map(p=>({op:'add_part',id:p.id,kind:p.kind,x:p.x,y:p.y,changes:{name:p.name,value:p.value,rotation:p.rotation,...(p.parameters?{parameters:p.parameters}:{}),...(p.kind==='pi'?{piPins:p.piPins}:{})}})),
+        ...example.wires.map(w=>({op:'add_wire',a:w.a,b:w.b,changes:{color:w.color,bends:w.bends,manual:w.manual??false}}))];
+      const result=await call('project_apply',{target,revision:current.revision,operations});return {example,revision:result.revision};
+    }
+    const rc=await replaceShared('Beispiel-RC.piwire'),cap=rc.example.parts.find(p=>p.kind==='capacitor').id;
+    await call('simulation_transient',{target,revision:rc.revision,options:{duration:.05,samples:101,parts:[cap]}});
+    await call('simulation_trace_point',{target,index:20});
+    const csv=(await call('simulation_trace_csv',{target})).csv;
+    assert(Math.abs(Number(csv.trim().split('\r\n')[21].split(',')[1])-3.1605)<.001);
+    await call('simulation_stop',{target});
+    const adc=await replaceShared('Beispiel-ADC.piwire'),pot=adc.example.parts.find(p=>p.kind==='pot').id;
+    await call('simulation_start',{target,revision:adc.revision,mode:'dc'});
+    const adjusted=await call('simulation_input',{target,part:pot,parameter:'position',value:100});
+    assert.equal(adjusted.inputs[pot].position,100);assert.equal((await call('project_read',{target})).revision,adc.revision);
+    await call('simulation_stop',{target});
+    console.log('PASS: shared-editor measured CSV after cursor movement and ephemeral live ADC input');
     await page.locator('#mcpIndicator').click();
     assert.deepEqual(await call('editor_status'),{documents:[]});
     const denied=await client.callTool({name:'project_read',arguments:{target}});
