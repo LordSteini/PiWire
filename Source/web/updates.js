@@ -66,24 +66,46 @@ function renderManualStatus() {
   $('manualUpdateDownload').hidden = !manualRelease;
 }
 
+const settingsChoices = [
+  ['updateSetting', 'autoUpdates', true],
+  ['startupSetting', 'startupProject', 'blank'],
+  ['recoverySetting', 'recoverProjects', true],
+  ['defaultWireColorSetting', 'defaultWireColor', '#23323b'],
+  ['pythonFontSetting', 'pythonEditorSize', 12],
+  ['pythonWrapSetting', 'pythonWrap', false],
+  ['mcpAccessSetting', 'mcpAccess', 'read'],
+  ['mcpPythonSetting', 'mcpPython', false],
+];
+
+function applyPreferredAppearance() {
+  const appearance = preferences?.appearance;
+  const dark = appearance === 'dark' || appearance === 'system' && systemAppearance.matches;
+  setEditorAppearance(dark ? 'dark' : 'light');
+}
+
 function renderSettings() {
   $('languageSetting').value = preferences.language;
-  $('updateSetting').checked = preferences.autoUpdates && !preferences.ignoreUpdates;
   const gridStyle = ['dots', 'tiles', 'none'].includes(preferences.gridStyle)
     ? preferences.gridStyle : preferences.showGrid === false ? 'none' : 'dots';
-  const appearance = preferences.appearance === 'dark' ? 'dark' : 'light';
+  const appearance = ['system', 'dark'].includes(preferences.appearance) ? preferences.appearance : 'light';
   document.querySelector(`input[name="gridStyle"][value="${gridStyle}"]`).checked = true;
   document.querySelector(`input[name="appearance"][value="${appearance}"]`).checked = true;
-  $('readingsSetting').checked = preferences.showSimulationReadings !== false;
+  for (const [id, key, fallback] of settingsChoices) {
+    const control = $(id);
+    const value = preferences[key] ?? fallback;
+    if (control.type === 'checkbox') control.checked = value;
+    else control.value = String(value);
+  }
+  $('updateSetting').checked = preferences.autoUpdates && !preferences.ignoreUpdates;
+  $('readingsSetting').value = simulationReadingsMode();
   const fontSize = [12, 14, 16].includes(preferences.pythonEditorSize) ? preferences.pythonEditorSize : 12;
   $('pythonFontSetting').value = String(fontSize);
   $('appVersion').textContent = preferences.version;
   $('canvasGrid').toggleAttribute('hidden', gridStyle === 'none');
   $('canvasGrid').setAttribute('fill', gridStyle === 'tiles' ? 'url(#gridTiles)' : 'url(#gridDots)');
-  setEditorAppearance(appearance);
-  document.body.classList.toggle('hide-simulation-readings', !$('readingsSetting').checked);
+  applyPreferredAppearance();
   $('simulationPane').style.setProperty('--python-editor-size', fontSize + 'px');
-  $('simulationLineNumbers').scrollTop = $('simulationCode').scrollTop;
+  setPythonWrap(preferences.pythonWrap === true);
   renderManualStatus();
 }
 
@@ -121,6 +143,8 @@ function openSettings() {
   }
 }
 
+const systemAppearance = typeof matchMedia === 'function' ? matchMedia('(prefers-color-scheme: dark)') : null;
+
 if (typeof module !== 'undefined') module.exports = {parseVersion, newerVersion, findPackage, latestCompatibleRelease};
 
 if (typeof document !== 'undefined') {
@@ -143,21 +167,33 @@ if (typeof document !== 'undefined') {
       renderSettings();
     };
   }
-  for (const [id, key] of [['updateSetting', 'autoUpdates'],
-    ['readingsSetting', 'showSimulationReadings'], ['pythonFontSetting', 'pythonEditorSize']]) {
+  for (const [id, key] of [...settingsChoices, ['readingsSetting', 'simulationReadings']]) {
     $(id).onchange = async event => {
       const control = event.currentTarget;
-      const value = control.type === 'checkbox' ? control.checked : Number(control.value);
+      const value = control.type === 'checkbox' ? control.checked :
+        key === 'pythonEditorSize' ? Number(control.value) : control.value;
       const changes = {[key]: value};
       if (key === 'autoUpdates' && value) changes.updateFailures = 0;
       try {
         await setPreferences(changes);
+        if (key === 'mcpAccess' || key === 'mcpPython') window.endMcpShare?.();
+        if (key === 'recoverProjects') scheduleRecovery();
+        if (key === 'simulationReadings') render(false);
       } catch (error) {
         toast(error.message);
       }
       renderSettings();
     };
   }
+  const pages = [...document.querySelectorAll('[data-settings-page]')];
+  for (const button of pages) button.onclick = () => {
+    for (const option of pages) option.setAttribute('aria-pressed', String(option === button));
+    for (const panel of document.querySelectorAll('[data-settings-panel]')) {
+      panel.hidden = panel.dataset.settingsPanel !== button.dataset.settingsPage;
+    }
+    $('settingsDialog').querySelector('.settings-content').scrollTop = 0;
+  };
+  systemAppearance.addEventListener('change', applyPreferredAppearance);
   $('checkUpdateNow').onclick = checkManually;
   $('manualUpdateDownload').onclick = () => {
     if (!manualRelease) return;
@@ -171,6 +207,7 @@ if (typeof document !== 'undefined') {
     preferences = initial;
     restorePanelLayout(initial);
     applyLanguage();
+    await restoreStartupProject();
     if (!initial.tourSeen && startupProject === doc && !undo.length && JSON.stringify(doc) === saved) {
       startTour(true);
       try { await setPreferences({tourSeen:true}); } catch {}

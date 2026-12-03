@@ -6,11 +6,13 @@ import {Workspace, canonicalWorkspace, revision, saveDesktopProject} from './wor
 
 export {revision, saveDesktopProject};
 
-export function connectionConfig(workspace, client, executable = process.execPath, appImage = process.env.APPIMAGE) {
+export function connectionConfig(workspace, client, executable = process.execPath, appImage = process.env.APPIMAGE, permissions = {}) {
   const command = appImage && process.platform === 'linux' ? appImage : executable;
   const args = [...(command === appImage
     ? ['--appimage-extract-and-run', '--mcp']
     : [fileURLToPath(new URL('./server.mjs', import.meta.url))]), '--workspace', workspace];
+  if (permissions.access !== 'edit') args.push('--read-only');
+  if (permissions.python !== true) args.push('--no-python');
   const quote = value => process.platform === 'win32'
     ? "'" + value.replaceAll("'", "''") + "'"
     : "'" + value.replaceAll("'", "'\\''") + "'";
@@ -28,9 +30,9 @@ export async function saveNewInWorkspace(root, relative, text) {
 }
 
 async function main() {
-  const [, , action, target, document] = process.argv;
+  const [, , action, target, document, access, python] = process.argv;
   if (action === 'config') {
-    console.log(JSON.stringify({config: connectionConfig(target, document)}));
+    console.log(JSON.stringify({config: connectionConfig(target, document, undefined, undefined, {access, python: python === "true"})}));
     return;
   }
   if (action === 'bridge') {

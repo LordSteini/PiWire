@@ -12,6 +12,12 @@ const defaults = {
   showGrid: true,
   showSimulationReadings: true,
   pythonEditorSize: 12,
+  pythonWrap: false,
+  recoverProjects: true,
+  startupProject: 'blank',
+  defaultWireColor: '#23323b',
+  mcpAccess: 'read',
+  mcpPython: false,
 };
 
 function readPreferences() {
@@ -44,13 +50,22 @@ function preferences(changes = {}) {
   if (typeof changes.skippedVersion === 'string' && changes.skippedVersion.length <= 32) {
     settings.skippedVersion = changes.skippedVersion;
   }
-  for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen', 'showGrid', 'showSimulationReadings']) {
+  for (const key of ['partsHidden', 'inspectorHidden', 'tourSeen', 'showGrid', 'showSimulationReadings', 'pythonWrap', 'recoverProjects', 'mcpPython']) {
     if (typeof changes[key] === 'boolean') settings[key] = changes[key];
   }
-  if (['light', 'dark'].includes(changes.appearance)) settings.appearance = changes.appearance;
+  if (['system', 'light', 'dark'].includes(changes.appearance)) settings.appearance = changes.appearance;
   if (['dots', 'tiles', 'none'].includes(changes.gridStyle)) {
     settings.gridStyle = changes.gridStyle;
     settings.showGrid = changes.gridStyle !== 'none';
+  }
+  if (['blank', 'last'].includes(changes.startupProject)) settings.startupProject = changes.startupProject;
+  if (['read', 'edit'].includes(changes.mcpAccess)) settings.mcpAccess = changes.mcpAccess;
+  if (['none', 'selected', 'all'].includes(changes.simulationReadings)) {
+    settings.simulationReadings = changes.simulationReadings;
+    settings.showSimulationReadings = changes.simulationReadings !== 'none';
+  }
+  if (typeof changes.defaultWireColor === 'string' && /^#[0-9a-f]{6}$/i.test(changes.defaultWireColor)) {
+    settings.defaultWireColor = changes.defaultWireColor;
   }
   if ([12, 14, 16].includes(changes.pythonEditorSize)) settings.pythonEditorSize = changes.pythonEditorSize;
   if (Object.keys(changes).length) {

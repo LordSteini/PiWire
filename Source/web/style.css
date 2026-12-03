@@ -139,8 +139,11 @@ dialog select {
 }
 
 #settingsDialog {
+  --settings-top: max(16px, calc((100vh - 680px) / 2));
   width: min(560px, calc(100% - 32px));
-  max-height: calc(100% - 32px);
+  inset-block: var(--settings-top) auto;
+  margin: 0 auto;
+  max-height: calc(100vh - var(--settings-top) - 16px);
   overflow: hidden;
   padding: 0;
   border-radius: 16px;
@@ -342,7 +345,7 @@ dialog select {
   color: var(--subtle-accent);
 }
 #settingsDialog .settings-footer .primary { min-width: 90px; }
-.hide-simulation-readings .simulation-reading { display: none; }
+
 
 
 .wire-hit {
@@ -460,7 +463,7 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 @media(max-width:1150px){body.simulation-mode{grid-template-columns:0 minmax(0,1fr) 350px}.editor-toolbar{gap:10px;padding:0 10px}.mode-switch button{padding:8px}}
 
 .simulation-code-actions{display:flex;gap:6px;margin:8px 0}.simulation-code-actions>*{min-width:0;flex:1}.simulation-code-actions button{font-size:11px}.simulation-code-actions select{flex:2;border:1px solid var(--control-line);background:var(--surface);border-radius:7px;padding:7px;color:inherit}
-.simulation-code-editor{display:flex;overflow:hidden;border:1px solid var(--control-line);border-radius:8px;background:var(--code)}.simulation-code-editor #simulationCode{border:0;border-radius:0;min-width:0;flex:1;padding-left:8px;outline-offset:-2px}.simulation-code-editor #simulationLineNumbers{padding:12px 7px;margin:0;color:var(--faint);background:var(--code-gutter);text-align:right;min-width:34px;overflow:hidden;max-height:36vh;white-space:pre;font:var(--python-editor-size, 12px)/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:none}
+.simulation-code-editor{display:flex;overflow:hidden;border:1px solid var(--control-line);border-radius:8px;background:var(--code)}.simulation-code-editor #simulationCode{border:0;border-radius:0;min-width:0;flex:1;padding-left:8px;outline-offset:-2px}.simulation-code-editor #simulationLineNumbers{padding:12px 7px;margin:0;color:var(--faint);background:var(--code-gutter);text-align:right;min-width:34px;overflow:hidden;white-space:pre;font:var(--python-editor-size, 12px)/1.65 ui-monospace,SFMono-Regular,Consolas,monospace;user-select:none}
 .simulation-code-status{display:flex;justify-content:space-between;gap:8px;color:var(--muted);font-size:10px;line-height:1.5;margin-top:6px}.simulation-code-status #simulationCodeState{color:var(--warning);text-align:right}
 #simulationError{padding:9px;border:1px solid var(--error-line);background:var(--error-bg);color:var(--danger);border-radius:6px;font-size:11px}
 .simulation-scope{font-size:11px;line-height:1.6;margin:12px 0}.simulation-scope p{color:var(--muted)}.simulation-table-wrap{max-height:155px;overflow:auto;margin-bottom:10px}.gpio-level{border-radius:4px;padding:2px 4px;font-size:9px}.gpio-level.high{background:var(--high-bg);color:var(--high-ink)}.gpio-level.low{background:var(--low-bg);color:var(--low-ink)}
@@ -473,3 +476,41 @@ body.simulation-mode .part{cursor:default}.simulation-switch{cursor:pointer!impo
 .component-details{display:flex;flex-direction:column;gap:7px;margin-bottom:20px;padding:10px;border:1px solid var(--line);border-radius:7px;font-size:11px;line-height:1.5}
 .component-details small{color:var(--muted);font-size:10px}.component-details strong{font-weight:600}#componentSupport[data-support="drawing"]{color:var(--muted)}
 #componentParameters{border-top:1px solid var(--line);padding-top:12px}#componentParameters:empty{display:none}
+
+.settings-navigation {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: 5px;
+  padding: 0 24px 12px;
+  border-bottom: 1px solid var(--line);
+}
+#settingsDialog .settings-navigation button {
+  min-height: 30px;
+  padding: 4px 9px;
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+#settingsDialog .settings-navigation button:hover { background: var(--hover); }
+#settingsDialog .settings-navigation button[aria-pressed="true"] {
+  background: var(--tinted);
+  color: var(--subtle-accent);
+  border-color: var(--tinted-line);
+}
+#settingsDialog [data-settings-panel] { border-top: 0; }
+#settingsDialog [data-settings-panel="general"]:not(:first-child) { border-top: 1px solid var(--line); }
+#defaultWireColorSetting { width: 48px; height: 32px; padding: 3px; cursor: pointer; }
+#simulationCode[wrap="soft"] { white-space: pre-wrap; overflow-wrap: break-word; }
+#simulationLineNumbers span { display: block; }
+
+#simulationLineNumbers { tab-size: 4; flex: none; }
+#simulationLineNumbers .python-wrap-line { position: relative; }
+#simulationLineNumbers .python-wrap-line::before { content: attr(data-line); position: absolute; right: 0; }
+#simulationLineNumbers .python-wrap-line > span {
+  width: var(--python-wrap-width);
+  visibility: hidden;
+  white-space: pre-wrap;
+  overflow-wrap: break-word;
+  margin-right: calc(-1 * var(--python-wrap-width));
+}

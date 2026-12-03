@@ -68,7 +68,7 @@ function jsonResult(value) {
   return {structuredContent: value, content: [{type: 'text', text: JSON.stringify(value)}]};
 }
 
-function createServer(workspace, python, live, version) {
+function createServer(workspace, python, live, version, permissions) {
   const mcp = new McpServer({name: 'piwire', version}, {instructions:
     'Use a workspace-relative path for saved projects. Call editor_status for explicitly shared live documents. Read the current revision before writes and simulation starts. A saved path and a live document are distinct targets.'});
   const running = new Map();
@@ -96,6 +96,12 @@ function createServer(workspace, python, live, version) {
     }}, async args => {
       try {
         if (closing) throw Error('PiWire is disconnecting');
+        const mutatesProject = writes && !name.startsWith('simulation_') &&
+          (name !== 'symbol_render' || args.output);
+        if (permissions.readOnly && mutatesProject) throw Error('This MCP connection is read-only');
+        if (permissions.noPython && name === 'simulation_start' && args.mode === 'python') {
+          throw Error('Python execution is disabled for this MCP connection');
+        }
         const result = await handler(args);
         return result?.content ? result : jsonResult(result);
       } catch (error) {
@@ -275,16 +281,19 @@ function createServer(workspace, python, live, version) {
 }
 
 async function main() {
-  const {values} = parseArgs({options: {workspace: {type: 'string'}, help: {type: 'boolean'}}});
+  const {values} = parseArgs({options: {
+    workspace: {type: 'string'}, help: {type: 'boolean'},
+    'read-only': {type: 'boolean'}, 'no-python': {type: 'boolean'},
+  }});
   if (values.help) {
-    console.error('Usage: PiWire MCP server --workspace <absolute project directory>');
+    console.error('Usage: PiWire MCP server --workspace <absolute project directory> [--read-only] [--no-python]');
     return;
   }
   const workspace = new Workspace(await canonicalWorkspace(values.workspace));
   const live = new LiveEditor(workspace);
   const python = new PythonHost(workspace.root);
   const {version} = JSON.parse(await readFile(new URL('./package.json', import.meta.url), 'utf8'));
-  const server = createServer(workspace, python, live, version);
+  const server = createServer(workspace, python, live, version, {readOnly: values['read-only'], noPython: values['no-python']});
   const transport = serveStdio(() => server.mcp, {onerror: err => console.error(err.message)});
   let done = false;
   const close = async () => {

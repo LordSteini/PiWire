@@ -39,7 +39,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         let localBuild = Bundle.main.object(forInfoDictionaryKey: "PiWireLocalBuild") as? Bool == true
         defaults.register(defaults: ["language": "system", "autoUpdates": !localBuild, "ignoreUpdates": false,
                                      "updateFailures": 0, "skippedVersion": "", "showGrid": true, "appearance": "light",
-                                     "showSimulationReadings": true, "pythonEditorSize": 12])
+                                     "showSimulationReadings": true, "pythonEditorSize": 12, "pythonWrap": false,
+                                     "recoverProjects": true, "startupProject": "blank", "defaultWireColor": "#23323b",
+                                     "mcpAccess": "read", "mcpPython": false])
         NSApp.setActivationPolicy(.regular)
         applyAppearance()
         let configuration = WKWebViewConfiguration()
@@ -160,7 +162,8 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
     @objc private func quit() { NSApp.terminate(nil) }
 
     private func applyAppearance() {
-        NSApp.appearance = NSAppearance(named: defaults.string(forKey: "appearance") == "dark" ? .darkAqua : .aqua)
+        let setting = defaults.string(forKey: "appearance")
+        NSApp.appearance = setting == "system" ? nil : NSAppearance(named: setting == "dark" ? .darkAqua : .aqua)
     }
 
     private func preferences(_ changes: [String: Any]) -> [String: Any] {
@@ -182,16 +185,27 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         if let value = changes["skippedVersion"] as? String, value.count <= 32 {
             defaults.set(value, forKey: "skippedVersion")
         }
-        for key in ["partsHidden", "inspectorHidden", "tourSeen", "showGrid", "showSimulationReadings"] {
+        for key in ["partsHidden", "inspectorHidden", "tourSeen", "showGrid", "showSimulationReadings", "pythonWrap", "recoverProjects", "mcpPython"] {
             if let value = changes[key] as? Bool { defaults.set(value, forKey: key) }
         }
-        if let appearance = changes["appearance"] as? String, ["light", "dark"].contains(appearance) {
+        if let appearance = changes["appearance"] as? String, ["system", "light", "dark"].contains(appearance) {
             defaults.set(appearance, forKey: "appearance")
             applyAppearance()
         }
         if let gridStyle = changes["gridStyle"] as? String, ["dots", "tiles", "none"].contains(gridStyle) {
             defaults.set(gridStyle, forKey: "gridStyle")
             defaults.set(gridStyle != "none", forKey: "showGrid")
+        }
+        for (key, options) in [("startupProject", ["blank", "last"]), ("mcpAccess", ["read", "edit"]),
+                               ("simulationReadings", ["none", "selected", "all"])] {
+            if let value = changes[key] as? String, options.contains(value) {
+                defaults.set(value, forKey: key)
+                if key == "simulationReadings" { defaults.set(value != "none", forKey: "showSimulationReadings") }
+            }
+        }
+        if let color = changes["defaultWireColor"] as? String,
+           color.range(of: #"^#[0-9A-Fa-f]{6}$"#, options: .regularExpression) != nil {
+            defaults.set(color, forKey: "defaultWireColor")
         }
         if let size = changes["pythonEditorSize"] as? Int, [12, 14, 16].contains(size) {
             defaults.set(size, forKey: "pythonEditorSize")
@@ -209,6 +223,13 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             "gridStyle": defaults.string(forKey: "gridStyle") ?? (defaults.bool(forKey: "showGrid") ? "dots" : "none"),
             "appearance": defaults.string(forKey: "appearance") ?? "light",
             "showSimulationReadings": defaults.bool(forKey: "showSimulationReadings"),
+            "pythonWrap": defaults.bool(forKey: "pythonWrap"),
+            "recoverProjects": defaults.bool(forKey: "recoverProjects"),
+            "startupProject": defaults.string(forKey: "startupProject") ?? "blank",
+            "defaultWireColor": defaults.string(forKey: "defaultWireColor") ?? "#23323b",
+            "simulationReadings": defaults.string(forKey: "simulationReadings") ?? (defaults.bool(forKey: "showSimulationReadings") ? "all" : "none"),
+            "mcpAccess": defaults.string(forKey: "mcpAccess") ?? "read",
+            "mcpPython": defaults.bool(forKey: "mcpPython"),
             "pythonEditorSize": defaults.integer(forKey: "pythonEditorSize"),
             "updateFailures": defaults.integer(forKey: "updateFailures"),
             "skippedVersion": defaults.string(forKey: "skippedVersion") ?? "",
@@ -246,6 +267,17 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         }
     }
 
+    private func recoveryURL() throws -> URL {
+        let directory = try FileManager.default.url(for: .applicationSupportDirectory, in: .userDomainMask,
+                                                     appropriateFor: nil, create: true)
+            .appendingPathComponent(Bundle.main.bundleIdentifier ?? "de.piwire.desktop2", isDirectory: true)
+        return directory.appendingPathComponent("recovery.piwire")
+    }
+
+    private func rememberProject(_ url: URL) {
+        if url.pathExtension.lowercased() == "piwire" { defaults.set(url.path, forKey: "lastProjectPath") }
+    }
+
     private func respond(to action: String, data: [String: Any], id: Int) async throws {
         switch action {
         case "mcpChoose":
@@ -260,7 +292,9 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             reply(id, workspace.path)
         case "mcpCopy":
             guard let workspace = mcpWorkspace, let client = data["client"] as? String else { reply(id, false); return }
-            let response = try await MCPBridge.request(["config", workspace.path, client])
+            let access = defaults.string(forKey: "mcpAccess") ?? "read"
+            let python = defaults.bool(forKey: "mcpPython") ? "true" : "false"
+            let response = try await MCPBridge.request(["config", workspace.path, client, access, python])
             guard let config = response["config"] as? String else { reply(id, false); return }
             NSPasteboard.general.clearContents()
             reply(id, NSPasteboard.general.setString(config, forType: .string))
@@ -319,6 +353,31 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
         case "dirty":
             window.isDocumentEdited = data["dirty"] as? Bool ?? false
             reply(id, true)
+        case "recoveryRead":
+            let url = try recoveryURL()
+            if FileManager.default.fileExists(atPath: url.path) { reply(id, try fileText(url).0) }
+            else { reply(id) }
+        case "recoveryWrite":
+            let url = try recoveryURL()
+            if data["text"] is NSNull {
+                if FileManager.default.fileExists(atPath: url.path) { try FileManager.default.removeItem(at: url) }
+            } else {
+                guard let snapshot = data["text"] as? String, snapshot.utf8.count <= 10_000_000 else {
+                    throw MCPBridge.error("Invalid recovery snapshot")
+                }
+                try FileManager.default.createDirectory(at: url.deletingLastPathComponent(), withIntermediateDirectories: true,
+                                                        attributes: [.posixPermissions: 0o700])
+                try snapshot.write(to: url, atomically: true, encoding: .utf8)
+            }
+            reply(id, true)
+        case "openLast":
+            guard file == nil, !openingExternalDocument, externalDocuments.isEmpty,
+                  defaults.string(forKey: "startupProject") == "last",
+                  let path = defaults.string(forKey: "lastProjectPath") else { reply(id); return }
+            let url = URL(fileURLWithPath: path)
+            let (value, version) = try fileText(url)
+            pendingFile = url; pendingRevision = version
+            reply(id, ["text": value])
         case "reset":
             mcpBridge.revoke()
             file = nil; fileRevision = nil
@@ -328,6 +387,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
             file = pendingFile
             fileRevision = pendingRevision
             pendingFile = nil; pendingRevision = nil
+            if let file { rememberProject(file) }
             reply(id, true)
         case "copyComponent":
             guard let component = data["text"] as? String, component.utf8.count <= 100_000 else { reply(id, false); return }
@@ -372,6 +432,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
                         throw MCPBridge.error("Invalid workspace save result")
                     }
                     file = URL(fileURLWithPath: saved)
+                    if let file { rememberProject(file) }
                     fileRevision = version
                     reply(id, true); return
                 }
@@ -396,6 +457,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
                 _ = try? await web.evaluateJavaScript("window.endMcpShare()")
             }
             file = destination
+            rememberProject(destination)
             fileRevision = version
             reply(id, true)
         case "confirm":
@@ -462,6 +524,7 @@ final class App: NSObject, NSApplicationDelegate, NSWindowDelegate, WKScriptMess
                     if opened as? Bool == true {
                         mcpBridge.revoke()
                         file = url
+                        rememberProject(url)
                         fileRevision = version
                     } else {
                         // Keep the current project if the user cancels an Open request.

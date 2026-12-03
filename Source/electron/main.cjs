@@ -11,6 +11,35 @@ let activeLanguage = 'en';
 const label = (de, en) => activeLanguage === 'de' ? de : en;
 const safeName=s=>String(s||label('Schaltplan', 'Schematic')).replace(/[<>:"/\\|?*\x00-\x1f]/g,'_').slice(0,150);
 let reportedFailure = false;
+const sessionPath = name => path.join(app.getPath('userData'), name);
+async function writeSession(name, text) {
+  const destination = sessionPath(name);
+  if (text === null) {
+    await fs.rm(destination, {force:true});
+    return;
+  }
+  await fs.mkdir(path.dirname(destination), {recursive:true});
+  const temporary = destination + '.' + process.pid + '.tmp';
+  await fs.writeFile(temporary, text, {mode:0o600});
+  await fs.rename(temporary, destination);
+}
+async function rememberProject(location) {
+  if (path.extname(location).toLowerCase() !== '.piwire') return;
+  try { await writeSession('last-project.txt', location); }
+  catch (error) { console.error(error.message); }
+}
+async function readProjectBytes(location) {
+  if ((await fs.stat(location)).size > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
+  const bytes = await fs.readFile(location);
+  if (bytes.length > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
+  return {bytes, text: new TextDecoder('utf-8', {fatal:true}).decode(bytes)};
+}
+async function stageProject(location) {
+  const {bytes, text} = await readProjectBytes(location);
+  pendingFile = location;
+  pendingRevision = revision(bytes);
+  return {text};
+}
 function reportFailure(title, details) {
   if (reportedFailure) return;
   reportedFailure = true;
@@ -84,7 +113,7 @@ function buildMenus() {
 }
 
 app.whenReady().then(async () => {
-  nativeTheme.themeSource = preferences().appearance === 'dark' ? 'dark' : 'light';
+  nativeTheme.themeSource = preferences().appearance;
   win = new BrowserWindow({
     width: 1360,
     height: 860,
@@ -129,7 +158,9 @@ case 'mcpChoose': {
 case 'mcpCopy': {
   if (!mcpWorkspace) return false;
   const {connectionConfig} = await desktopTools();
-  clipboard.writeText(connectionConfig(mcpWorkspace, data.client, bundledNode));
+  const settings = preferences();
+  clipboard.writeText(connectionConfig(mcpWorkspace, data.client, bundledNode, undefined,
+    {access: settings.mcpAccess, python: settings.mcpPython}));
   return true;
 }
 case 'mcpShare': {
@@ -201,7 +232,7 @@ case 'openSymbol': {
 case 'preferences': {
   const settings = preferences(data);
   if (data.language) buildMenus();
-  if (data.appearance) nativeTheme.themeSource = settings.appearance === 'dark' ? 'dark' : 'light';
+  if (['system', 'light', 'dark'].includes(data.appearance)) nativeTheme.themeSource = settings.appearance;
   return settings;
 }
 case 'checkUpdate': return updates.check();
@@ -211,22 +242,34 @@ case 'showUpdate': return updates.showAsset();
 case 'dirty':
   if (process.platform === 'darwin') win.setDocumentEdited(!!data.dirty);
   return true;
+case 'recoveryRead':
+  try { return (await readProjectBytes(sessionPath('recovery.piwire'))).text; }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+case 'recoveryWrite':
+  if (data.text !== null && (typeof data.text !== 'string' || Buffer.byteLength(data.text) > 10_000_000)) {
+    throw Error('Invalid recovery snapshot');
+  }
+  await writeSession('recovery.piwire', data.text);
+  return true;
+case 'openLast': {
+  if (file || preferences().startupProject !== 'last') return null;
+  let location;
+  try { location = await fs.readFile(sessionPath('last-project.txt'), 'utf8'); }
+  catch (error) { if (error.code === 'ENOENT') return null; throw error; }
+  return stageProject(location);
+}
 case 'reset':
   editorConnection.revoke(); file = null; fileRevision = null; return true;
 case 'opened':
   editorConnection.revoke(); file = pendingFile; fileRevision = pendingRevision;
-  pendingFile = null; pendingRevision = null; return true;
+  pendingFile = null; pendingRevision = null;
+  if (file) await rememberProject(file);
+  return true;
 case 'open': {
   const result = await dialog.showOpenDialog(win, {filters:[{name:label('PiWire-Projekt', 'PiWire project'),
     extensions:['piwire','json']}], properties:['openFile']});
   if (result.canceled) return null;
-  const location = result.filePaths[0];
-  if ((await fs.stat(location)).size > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
-  const bytes = await fs.readFile(location);
-  if (bytes.length > 10_000_000) throw Error(label('Datei zu groß.', 'File is too large.'));
-  const text = new TextDecoder('utf-8', {fatal:true}).decode(bytes);
-  pendingFile = location; pendingRevision = revision(bytes);
-  return {text};
+  return stageProject(result.filePaths[0]);
 }
 case 'save': {
   if (typeof data.text !== 'string' || Buffer.byteLength(data.text) > 10_000_000) throw Error(label('Ungültiges Projekt.', 'Invalid project.'));
@@ -236,6 +279,7 @@ case 'save': {
     if (typeof data.mcpPath === 'string') {
       const saved = await saveNewInWorkspace(mcpWorkspace, data.mcpPath, data.text);
       file = saved.file; fileRevision = saved.revision;
+      await rememberProject(file);
       return true;
     }
     if (!file) throw Error('Choose a workspace-relative .piwire path to save an untitled project');
@@ -260,6 +304,7 @@ case 'save': {
   const next = await saveDesktopProject(destination, data.text, expected);
   if (destination !== file) editorConnection.revoke();
   fileRevision = next; file = destination;
+  await rememberProject(file);
   return true;
 }
 case'confirm':{let r=await dialog.showMessageBox(win,{type:'question',message:String(data.message||label('Fortfahren?', 'Continue?')),detail:String(data.detail||''),buttons:[label('Fortfahren', 'Continue'),label('Abbrechen', 'Cancel')],cancelId:1,defaultId:1});return r.response===0;}
