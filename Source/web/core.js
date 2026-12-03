@@ -398,7 +398,7 @@ function contactBody(kind,actuated){
   if(['changeover','dpdt'].includes(kind))markup=markup.replaceAll('M-50 0H-19M-16 -2L16 -22M22 -20H50M22 20H50',`M-50 0H-18L20 ${actuated?-20:20}M22 -20H50M22 20H50`);
   return markup;
 }
-function deviceMarkup(part,measurement){
+function deviceMarkup(part,measurement,showLabel=true){
   const state=measurement?.device;if(!state)return '';
   let out='',label='';
   if(Array.isArray(state.channels))out+=`<g transform="rotate(${part.rotation})">${state.channels.map((v,k)=>`<path d="M-28 ${[-30,0,30][k]-9}L-8 ${[-30,0,30][k]}L-28 ${[-30,0,30][k]+9}Z" fill="${['#dd3344','#22ad66','#337ddd'][k]}" fill-opacity="${Math.max(0,Math.min(1,v))}" stroke="none"/>`).join('')}</g>`;
@@ -419,7 +419,7 @@ function deviceMarkup(part,measurement){
   else if(typeof state.active==='boolean')label=state.active?translate('Active'):translate('Off');
   else if(Array.isArray(state.outputs))label=part.kind==='counter'?'N = '+state.outputs.reduce((n,b,k)=>n+(b?2**k:0),0):state.outputs.map(Number).join(' · ');
   else if(typeof state.powered==='boolean')label=state.powered?translate('Powered'):translate('Unpowered');
-  if(label){const box=rect(part);out+=txt(label,0,Math.max(88,box.y+box.h-part.y+40),'middle',11);}
+  if(label&&showLabel){const box=rect(part);out+=txt(label,0,Math.max(88,box.y+box.h-part.y+40),'middle',11);}
   if(Array.isArray(state.display)&&state.display.length===1024&&state.powered){
     let pixels='';const scale=50/128;
     state.display.forEach((value,i)=>{for(let bit=0;bit<8;bit++)if(value&(1<<bit)){const x=-25+(i%128)*scale,y=-12.5+(Math.floor(i/128)*8+bit)*scale;pixels+=`M${x} ${y}h${scale}v${scale}h${-scale}Z`;}});

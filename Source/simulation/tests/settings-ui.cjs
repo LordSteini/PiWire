@@ -1,0 +1,32 @@
+const assert=require('node:assert/strict'),path=require('node:path');
+module.exports=async function checkSettings(page,directory){
+  await page.evaluate(()=>showProject(C.motorExample()));
+  const recovery=await page.evaluate(async()=>{
+    await recoveryWrite;const data=C.motorExample();data.title='Recovery integration check';
+    await writeRecovery(JSON.stringify(data));const restored=C.importDoc(JSON.parse(await native('recoveryRead')));
+    await writeRecovery(null);return {restored,removed:await native('recoveryRead')};
+  });
+  assert.equal(recovery.restored.title,'Recovery integration check');assert.equal(recovery.restored.simulation.analysis,'transient');assert.equal(recovery.removed,null);
+  await page.locator('#simulateMode').click();await page.locator('#simulationStart').click();await page.waitForFunction(()=>traceData&&!simulationBusy);
+  await page.evaluate(()=>openSettings());await page.locator('[data-settings-page="simulation"]').click();
+  await page.locator('#readingsSetting').selectOption('none');await page.waitForFunction(()=>preferences.simulationReadings==='none');
+  await page.locator('#closeSettings').click();
+  assert.equal(await page.locator('.simulation-reading').count(),0);assert.equal(await page.locator('.simulation-device-state text').count(),0);
+  await page.evaluate(()=>openSettings());await page.locator('#readingsSetting').selectOption('selected');await page.waitForFunction(()=>preferences.simulationReadings==='selected');
+  await page.locator('#closeSettings').click();
+  const motor=await page.evaluate(()=>doc.parts.find(p=>p.kind==='motor').id);
+  await page.locator(`[data-part="${motor}"] .part-symbol`).click();
+  assert.equal(await page.locator('.simulation-reading').count(),1);assert.equal(await page.locator('.simulation-device-state text').count(),1);
+  await page.evaluate(()=>openSettings());await page.locator('#readingsSetting').selectOption('all');await page.waitForFunction(()=>preferences.simulationReadings==='all');
+  await page.locator('#pythonWrapSetting').check();await page.waitForFunction(()=>preferences.pythonWrap===true);
+  await page.screenshot({path:path.join(directory,'18-integrated-settings.png')});
+  await page.locator('#closeSettings').click();await page.locator('#simulationStop').click();
+  await page.locator('#simulationExecution').selectOption('python');
+  await page.locator('#simulationCode').fill('# '+ 'long text '.repeat(60)+'\nprint(1)');
+  await page.waitForFunction(()=>$('simulationCode').wrap==='soft'&&$('simulationLineNumbers').querySelectorAll('.python-wrap-line').length===2);
+  assert(await page.locator('.python-wrap-line').first().evaluate(e=>e.getBoundingClientRect().height>30));
+  await page.evaluate(()=>openSettings());await page.locator('#pythonWrapSetting').uncheck();await page.waitForFunction(()=>preferences.pythonWrap===false);
+  await page.locator('#closeSettings').click();await page.locator('#drawingMode').click();
+  await page.evaluate(()=>showProject(C.transistorExample()));
+  console.log('PASS: integrated settings pages, hidden/selected measurements and device labels, Python wrap gutter and native project-recovery roundtrip');
+};

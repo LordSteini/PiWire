@@ -77,9 +77,25 @@ function simulationLog(text) {
   console.textContent=(console.textContent+text).slice(-32000);
   console.scrollTop=console.scrollHeight;
 }
+let simulationReadingPart = null;
+function simulationReadingsMode() {
+  const mode = preferences?.simulationReadings;
+  return ['none', 'selected', 'all'].includes(mode) ? mode : preferences?.showSimulationReadings === false ? 'none' : 'all';
+}
+
+window.simulationSelection = () => simulationMode && simulationReadingsMode() === 'selected' ? simulationReadingPart : null;
+
+function selectSimulationReading(part) {
+  const id = part?.id ?? null;
+  if (simulationReadingPart === id) return;
+  simulationReadingPart = id;
+  if (simulationReadingsMode() === 'selected') render(false);
+}
+
 function simulationPaint() {
   if(!simulationMode)return;
   const state=simulationState??{};
+  const readings=simulationReadingsMode();
   const measurements=new Map((state.measurements||[]).map(m=>[m.id,m]));
   const warnings=new Set((state.warnings||[]).filter(w=>['overload','lamp-overload','gpio-overload','voltage-overload','reverse-polarity','fuse-overload','fuse-blown','logic-conflict'].includes(w.code)).map(w=>w.part));
   const compiled=simulationTopology;
@@ -113,10 +129,11 @@ function simulationPaint() {
       if(actuated)group.classList.add('simulation-closed');
       const symbol=group.querySelector('.part-symbol');if(symbol)symbol.innerHTML=C.contactBody(part.kind,actuated);
     }
+    const showReading=readings==='all'||readings==='selected'&&part.id===simulationReadingPart;
     if(measurement?.device){
-      const info=document.createElementNS('http://www.w3.org/2000/svg','g');info.setAttribute('class','simulation-device-state');info.innerHTML=C.deviceMarkup(part,measurement);group.append(info);
+      const info=document.createElementNS('http://www.w3.org/2000/svg','g');info.setAttribute('class','simulation-device-state');info.innerHTML=C.deviceMarkup(part,measurement,showReading);group.append(info);
     }
-    if(measurement&&part.kind!=='junction') {
+    if(measurement&&part.kind!=='junction'&&showReading) {
       const text=document.createElementNS('http://www.w3.org/2000/svg','text');
       const box=C.rect(part);text.setAttribute('x','0');text.setAttribute('y',String(Math.max(68,box.y+box.h-part.y+20)));text.setAttribute('text-anchor','middle');
       text.setAttribute('class','simulation-reading');
@@ -192,7 +209,7 @@ async function simulationSetMode(enabled) {
   try {
     if(tourPreview)finishTour();
     if(!enabled){try{await simulationStop();}catch(error){simulationLog(error.message+'\n');}}
-    simulationMode=enabled;cancelWire();selected=null;
+    simulationMode=enabled;simulationReadingPart=null;cancelWire();selected=null;
     document.body.classList.toggle('simulation-mode',enabled);
     $('simulationPane').hidden=!enabled;
     $('drawingMode').setAttribute('aria-pressed',String(!enabled));
@@ -299,6 +316,7 @@ $('canvas').addEventListener('pointerdown',event=>{
   event.stopImmediatePropagation();event.preventDefault();
   const part=doc.parts.find(p=>p.id===event.target.closest('[data-part]')?.dataset.part);
   const model=part?.simulationModel??part?.kind;
+  selectSimulationReading(part);
   if(['button','closedButton'].includes(model)){heldSimulationButton=part.id;switchFromEditor(part.id,true);}
   else if(['switch','closedSwitch','changeover','dpst','dpdt','relayContact','relayNC','relayChangeover'].includes(model))switchFromEditor(part.id,!simulationState?.switches?.[part.id]);
 },true);
@@ -313,6 +331,7 @@ $('canvas').addEventListener('keydown',event=>{
   if(!id||!['button','switch','closedSwitch','changeover','closedButton','dpst','dpdt','relayContact','relayNC','relayChangeover'].includes(model))return;
   event.preventDefault();event.stopImmediatePropagation();
   if(event.repeat)return;
+  selectSimulationReading(part);
   if(['button','closedButton'].includes(model)){heldSimulationButton=id;switchFromEditor(id,true);}
   else switchFromEditor(id,!simulationState?.switches?.[id]);
 },true);
@@ -332,7 +351,7 @@ window.paintSimulation=simulationPaint;
 window.exitSimulationForProject=()=>{
   clearTimeout(simulationTimer);simulationEpoch++;
   if(simulationMode||simulationState)simulationCall('stop').catch(()=>{});
-  simulationMode=false;simulationState=null;heldSimulationButton=null;simulationVisuals=null;simulationGPIOState=null;simulationTopology=null;simulationRunningCode=null;
+  simulationMode=false;simulationReadingPart=null;simulationState=null;heldSimulationButton=null;simulationVisuals=null;simulationGPIOState=null;simulationTopology=null;simulationRunningCode=null;
   simulationRunOwner=null;simulationProject=null;simulationAnalysis=null;simulationRuntimeReady=false;
   document.body.classList.remove('simulation-mode');$('simulationPane').hidden=true;
   $('drawingMode').setAttribute('aria-pressed','true');$('simulateMode').setAttribute('aria-pressed','false');
@@ -341,11 +360,49 @@ window.exitSimulationForProject=()=>{
 };
 
 let simulationTopology=null;
+let gutterCode, gutterWidth, gutterWrap;
+function updatePythonGutter() {
+  const editor = $('simulationCode'), gutter = $('simulationLineNumbers');
+  const wrap = editor.wrap === 'soft';
+  const style = getComputedStyle(editor);
+  const width = Math.max(0, editor.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight));
+  gutter.style.height = editor.clientHeight + 'px';
+  if (gutterCode !== editor.value || gutterWidth !== width || gutterWrap !== wrap) {
+    const lines = editor.value.split('\n');
+    if (wrap && width) {
+      gutter.style.setProperty('--python-wrap-width', width + 'px');
+      const rows = document.createDocumentFragment();
+      lines.forEach((line, index) => {
+        const row = document.createElement('span');
+        row.className = 'python-wrap-line';
+        row.dataset.line = index + 1;
+        const text = document.createElement('span');
+        text.textContent = line || ' ';
+        row.append(text);
+        rows.append(row);
+      });
+      gutter.replaceChildren(rows);
+    } else {
+      gutter.textContent = lines.map((_, index) => index + 1).join('\n');
+    }
+    gutterCode = editor.value;
+    gutterWidth = width;
+    gutterWrap = wrap;
+  }
+  gutter.scrollTop = editor.scrollTop;
+}
+
+function setPythonWrap(enabled) {
+  $('simulationCode').wrap = enabled ? 'soft' : 'off';
+  updatePythonGutter();
+}
+
+new ResizeObserver(updatePythonGutter).observe($('simulationCode'));
+
 function simulationEditorStatus(){
   const editor=$('simulationCode'),before=editor.value.slice(0,editor.selectionStart),lines=before.split('\n');
   $('simulationCursor').textContent=tr('Zeile {0}, Spalte {1}',lines.length,lines.at(-1).length+1);
-  $('simulationLineNumbers').textContent=Array.from({length:editor.value.split('\n').length},(_,i)=>i+1).join('\n');
-  $('simulationLineNumbers').scrollTop=editor.scrollTop;
+  updatePythonGutter();
   const pending=$('simulationExecution').value==='python'&&simulationState?.state==='running'&&simulationRunningCode!==editor.value;
   $('simulationCodeState').textContent=pending?tr('Änderungen werden beim nächsten Start übernommen.'):'';
 }

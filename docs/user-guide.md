@@ -73,7 +73,11 @@ PiWire requests a decision before closing or switching away from a project with 
 
 ## 7. Language, updates, and help
 
-In **Settings**, choose English, German, or the system language. Settings also controls GitHub update checks at launch. When a newer version is available, PiWire offers the package for your platform and shows installation instructions. **PiWire Help** in the menu bar or **?** in the editor opens the quick start, wiring instructions, and shortcuts.
+In **Settings → General**, choose the language, appearance, drawing grid and default color for new wires. PiWire can start with a new schematic or reopen the last saved project. **Keep a recovery copy** stores unsaved edits locally during the session. After an interruption, PiWire offers to open those edits as a separate unsaved copy.
+
+Under **Simulation and Python**, choose whether the schematic shows readings for all components, only the component you click, or none. The Python editor can wrap long lines without changing the saved program. **Coding Agents** controls [MCP access and Python permissions](mcp.md).
+
+Check for updates manually or enable checks at launch under **General**. When a newer version is available, PiWire offers the package for your platform and shows installation instructions. **PiWire Help** in the menu bar or **?** in the editor opens the quick start, wiring instructions, and shortcuts.
 
 
 ## 8. GPIO and DC simulation

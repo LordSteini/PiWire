@@ -20,7 +20,7 @@ test('the installed desktop helper also works through a linked application folde
   await symlink(path.dirname(script('desktop.mjs')), linked, process.platform === 'win32' ? 'junction' : 'dir');
   const {stdout} = await promisify(execFile)(process.execPath, [path.join(linked, 'desktop.mjs'), 'config', root, 'json']);
   const {config} = JSON.parse(stdout);
-  assert.equal(JSON.parse(config).mcpServers.piwire.args.at(-1), root);
+  assert.deepEqual(JSON.parse(config).mcpServers.piwire.args.slice(1), ['--workspace', root, '--read-only', '--no-python']);
 });
 
 async function setup(t) {
@@ -31,13 +31,31 @@ async function setup(t) {
   return {temp, root: await canonicalWorkspace(root)};
 }
 
-async function connect(root, env, mode = {pin: '2026-07-28'}) {
+async function connect(root, env, mode = {pin: '2026-07-28'}, flags = []) {
   const client = new Client({name: 'piwire-test', version: '1.0.0'}, {versionNegotiation: {mode}});
   const transport = new StdioClientTransport({command: process.execPath,
-    args: [script('server.mjs'), '--workspace', root], env});
+    args: [script('server.mjs'), '--workspace', root, ...flags], env});
   await client.connect(transport);
   return client;
 }
+
+test('read-only and no-Python connections enforce their independent permissions', async t => {
+  const {root} = await setup(t);
+  const editor = await connect(root);
+  const reader = await connect(root, undefined, undefined, ['--read-only', '--no-python']);
+  try {
+    const created = await editor.callTool({name:'project_create', arguments:{path:'demo.piwire'}});
+    assert.ok(!created.isError);
+    const target = {path:'demo.piwire'};
+    const read = await reader.callTool({name:'project_read', arguments:{target}});
+    assert.ok(!read.isError);
+    const {revision} = JSON.parse(read.content[0].text);
+    const write = await reader.callTool({name:'python_write', arguments:{path:'test.py', revision:null, text:'print(1)'}});
+    assert.match(write.content[0].text, /read-only/);
+    const run = await reader.callTool({name:'simulation_start', arguments:{target, revision, mode:'python'}});
+    assert.match(run.content[0].text, /Python execution is disabled/);
+  } finally { await Promise.all([editor.close(), reader.close()]); }
+});
 
 test('filesystem scoping and concurrent revision checks across server processes', async t => {
   const {temp, root} = await setup(t);

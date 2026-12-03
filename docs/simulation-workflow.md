@@ -46,3 +46,7 @@ Both tools support workspace projects and explicitly shared live documents. They
 ## Verification
 
 95 Python/ngspice tests include live divider changes and range rejection, restart defaults, sensor conversion latency, and a real Python ADC worker observing a changed input without restart. Shared export tests check exact sampled numbers, SI units, hostile labels and incomplete data. Packaged MCP checks exercise CSV after cursor movement and a live ADC input without changing the saved project revision. Packaged editor tests use actual native CSV saving, overlay curves, mouse/keyboard cursor control, live ADC and temperature programs, reset defaults and screenshots, alongside the full existing simulation suite.
+
+## Integrated settings and recovery
+
+The settings/project-recovery changes from `af6912f` are included in this branch. System appearance, startup selection, recovery, default wire color, selected/all/hidden readings, Python line wrapping and MCP edit/Python permissions remain available. Selected/hidden measurement settings also control the new numeric device labels. Restored drawings retain finite-analysis settings and measured-component choices. The new simulation tools respect the existing MCP edit and Python execution policies. An accent-color picker is not included in this increment.

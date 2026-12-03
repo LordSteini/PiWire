@@ -30,6 +30,7 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     await require('./dc-models-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
     await require('./transient-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
     await require('./completion-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
+    await require('./settings-ui.cjs')(page,path.resolve(__dirname,'../../build/simulation-review'));
     await require('./workflow-ui.cjs')(application,page,path.resolve(__dirname,'../../build/simulation-review'),temporary);
     await page.evaluate(()=>window.openExternalProject(JSON.stringify(C.tourExample())));
     await page.locator('#simulateMode').click();
@@ -110,6 +111,10 @@ async function liveEditor(application,page,executable,workspace,projectFile,stat
       dialog.showOpenDialog=async()=>({canceled:false,filePaths:[folder]});
     },workspace);
     await page.evaluate(()=>{checkpoint();doc.title='Unsaved editor title';changed();openSettings();});
+    await page.locator('[data-settings-page="agents"]').click();
+    await page.locator('#mcpAccessSetting').selectOption('edit');
+    await page.locator('#mcpPythonSetting').check();
+    await page.waitForFunction(()=>preferences.mcpAccess==='edit'&&preferences.mcpPython===true);
     await page.locator('#mcpChoose').click();
     await page.locator('#mcpShare').click();
     await page.locator('#closeSettings').click();

@@ -90,6 +90,12 @@ async function editingAllowed(share, revision, topologyChange) {
 async function handleMcpRequest({id, action, data}) {
   const share = mcpShare;
   if (!share || share.id !== id) throw Error('Live document is no longer shared');
+  if (preferences?.mcpAccess !== 'edit' && ['apply', 'history', 'save'].includes(action)) {
+    throw Error('This live project is shared read-only');
+  }
+  if (action === 'simulation_start' && data.dc !== true && preferences?.mcpPython !== true) {
+    throw Error('Python execution is disabled for this live share');
+  }
   const revision = checkMcpRevision(share);
   switch (action) {
     case 'status':

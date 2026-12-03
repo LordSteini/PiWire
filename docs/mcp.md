@@ -5,14 +5,14 @@ PiWire ships a local Model Context Protocol (MCP) server. Use it with Codex, Cla
 ## Connect a client
 
 1. In PiWire, open **Settings → Coding Agents · MCP** and choose a project folder. Use a folder whose contents and Python programs you trust.
-2. Select your client and choose **Copy configuration**. For Codex or Claude Code, run the copied command in your terminal (PowerShell on Windows). Restart the client or start a new session. For another stdio client, paste the generated JSON into its MCP settings.
+2. Select **Project access** and whether to allow Python execution, then select your client and choose **Copy configuration**. The generated setup defaults to read-only access and disables Python execution. For Codex or Claude Code, run the copied command in your terminal (PowerShell on Windows). Restart the client or start a new session. For another stdio client, paste the generated JSON into its MCP settings.
 3. Ask the agent to list the PiWire workspace or read a project. Use `codex mcp list` or `claude mcp list` to check registration.
 
 The generated commands take this form. Use the absolute command and arguments from your installation.
 
 ```sh
-codex mcp add piwire -- "/path/to/bundled/node" "/path/to/mcp/server.mjs" --workspace "/path/to/projects"
-claude mcp add --transport stdio piwire -- "/path/to/bundled/node" "/path/to/mcp/server.mjs" --workspace "/path/to/projects"
+codex mcp add piwire -- "/path/to/bundled/node" "/path/to/mcp/server.mjs" --workspace "/path/to/projects" --read-only --no-python
+claude mcp add --transport stdio piwire -- "/path/to/bundled/node" "/path/to/mcp/server.mjs" --workspace "/path/to/projects" --read-only --no-python
 ```
 
 | Installation | Path to the MCP package |
@@ -22,11 +22,11 @@ claude mcp add --transport stdio piwire -- "/path/to/bundled/node" "/path/to/mcp
 | Linux DEB | `/opt/piwire/resources/app/mcp`. Use `runtime/linux-x64/node` |
 | Linux AppImage | Use the AppImage itself as the command with `--appimage-extract-and-run --mcp --workspace "/path/to/projects"` |
 
-Choose the project folder again when you want to configure a different workspace. The folder used by an existing agent connection stays the one in its launch arguments. Each setup is local to the computer that starts the server.
+Choose the project folder again when you want to configure a different workspace. The folder used by an existing agent connection stays the one in its launch arguments. Each setup is local to the computer that starts the server. To change the permissions of a saved-project connection, replace its client configuration and restart the connection. Hand-written launch commands use the restrictions supplied in their arguments.
 
 ## Work with a live editor
 
-Open a project inside the configured folder, or start with an untitled schematic. Under **Settings → Coding Agents · MCP**, choose **Share open project**. Ask the agent to run `editor_status` and use the returned document ID. The agent can read unsaved work, apply or undo edits, and control the simulation displayed in the editor. Edits are visible immediately and grouped into a single Undo step. To save an untitled schematic, use `editor_save` with a new relative `.piwire` path.
+Open a project inside the configured folder, or start with an untitled schematic. Under **Settings → Coding Agents · MCP**, choose **Share open project**. Ask the agent to run `editor_status` and use the returned document ID. The agent can read unsaved work. Applying, undoing or saving edits requires **Edit** access. Starting Python requires the separate Python permission. Changing either setting ends the active live share. Edits are visible immediately and grouped into a single Undo step. To save an untitled schematic, use `editor_save` with a new relative `.piwire` path.
 
 The editor shows a **Stop sharing live project** control while the project is shared. Switching documents, using Save As in the desktop app, changing the project folder or closing the app ends sharing. Files inside the workspace remain accessible through the agent's connection.
 
@@ -52,7 +52,7 @@ For example, ask an agent to create a traffic-light project, change a resistor t
 
 ## Workspace and Python permissions
 
-The MCP file tools scope reads and writes to the selected folder and supported PiWire file types. Linked paths outside the workspace are unavailable. A live share is a separate, revocable grant for the current editor document. Starting a Python simulation explicitly runs the chosen program with your local user permissions and access to your machine. The workspace is the program's working directory, and Python execution has no filesystem sandbox. Start only programs you trust.
+The MCP file tools scope reads and writes to the selected folder and supported PiWire file types. Linked paths outside the workspace are unavailable. A live share is a separate, revocable grant for the current editor document. Starting a Python simulation explicitly runs the chosen program with your local user permissions and access to your machine. The workspace is the program's working directory, and Python execution has no filesystem sandbox. Read-only mode restricts the PiWire tools and does not limit programs run with Python execution enabled. Start only programs you trust.
 
 See [GPIO and DC simulation](simulation.md) for the electrical models and supported GPIO APIs.
 

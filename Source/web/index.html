@@ -68,7 +68,7 @@
   <label for="simulationExample" data-i18n="Beispielprogramm">Beispielprogramm</label>
   <div class="simulation-code-actions"><select id="simulationExample"><option value="traffic" data-i18n="Ampel · GPIO Zero">Ampel · GPIO Zero</option><option value="blink" data-i18n="Blinken · RPi.GPIO">Blinken · RPi.GPIO</option><option value="pwm" data-i18n="Dimmen · GPIO Zero">Dimmen · GPIO Zero</option></select><button id="loadSimulationExample" data-i18n="Einfügen">Einfügen</button></div>
   <label for="simulationCode" data-i18n="Pythonprogramm">Pythonprogramm</label>
-  <div class="simulation-code-editor"><pre id="simulationLineNumbers" aria-hidden="true">1</pre><textarea id="simulationCode" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="200000" aria-label="Python" data-i18n-placeholder="Pythoncode einfügen oder Beispiel laden"></textarea></div><div class="simulation-code-status"><span id="simulationCursor"></span><span id="simulationCodeState" role="status"></span></div>
+  <div class="simulation-code-editor"><pre id="simulationLineNumbers" aria-hidden="true">1</pre><textarea id="simulationCode" wrap="off" spellcheck="false" autocapitalize="off" autocomplete="off" maxlength="200000" aria-label="Python" data-i18n-placeholder="Pythoncode einfügen oder Beispiel laden"></textarea></div><div class="simulation-code-status"><span id="simulationCursor"></span><span id="simulationCodeState" role="status"></span></div>
   <p class="muted" data-i18n="Code läuft lokal mit deinen Benutzerrechten. Nur vertrauenswürdigen Code starten.">Code läuft lokal mit deinen Benutzerrechten. Nur vertrauenswürdigen Code starten.</p>
   </div>
   <p id="dcModelNote" class="muted" data-i18n="Gleichstrommodell · PWM als gemittelte Spannung · generische LED-Modelle">Gleichstrommodell · PWM als gemittelte Spannung · generische LED-Modelle</p>
@@ -148,8 +148,13 @@
     <h2 id="settingsHeading" data-i18n="Einstellungen" tabindex="-1">Einstellungen</h2>
     <span class="settings-version">PiWire <span id="appVersion"></span></span>
   </div>
+  <nav class="settings-navigation" aria-label="Einstellungen" data-i18n-label="Einstellungen">
+    <button type="button" data-settings-page="general" aria-pressed="true" data-i18n="Allgemein">Allgemein</button>
+    <button type="button" data-settings-page="simulation" aria-pressed="false" data-i18n="Simulation und Python">Simulation und Python</button>
+    <button type="button" data-settings-page="agents" aria-pressed="false">Coding Agents</button>
+  </nav>
   <div class="settings-content">
-    <section class="settings-group" aria-labelledby="generalSettingsHeading">
+    <section class="settings-group" data-settings-panel="general" aria-labelledby="generalSettingsHeading">
       <h3 id="generalSettingsHeading" data-i18n="Allgemein">Allgemein</h3>
       <label class="settings-row">
         <span data-i18n="Sprache">Sprache</span>
@@ -162,12 +167,24 @@
       <div class="settings-row">
         <span id="appearanceLabel" data-i18n="Erscheinungsbild">Erscheinungsbild</span>
         <div class="settings-segments" role="group" aria-labelledby="appearanceLabel">
+          <label><input type="radio" name="appearance" value="system"><span data-i18n="System">System</span></label>
           <label><input type="radio" name="appearance" value="light" checked><span data-i18n="Hell">Hell</span></label>
           <label><input type="radio" name="appearance" value="dark"><span data-i18n="Dunkel">Dunkel</span></label>
         </div>
       </div>
+      <label class="settings-row">
+        <span data-i18n="Beim Start">Beim Start</span>
+        <select id="startupSetting">
+          <option value="blank" data-i18n="Neuer Schaltplan">Neuer Schaltplan</option>
+          <option value="last" data-i18n="Letztes Projekt öffnen">Letztes Projekt öffnen</option>
+        </select>
+      </label>
+      <label class="settings-row">
+        <span data-i18n="Wiederherstellungsstand anlegen">Wiederherstellungsstand anlegen</span>
+        <input id="recoverySetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
     </section>
-    <section class="settings-group" aria-labelledby="canvasSettingsHeading">
+    <section class="settings-group" data-settings-panel="general" aria-labelledby="canvasSettingsHeading">
       <h3 id="canvasSettingsHeading" data-i18n="Arbeitsfläche">Arbeitsfläche</h3>
       <div class="settings-row">
         <span id="gridStyleLabel" data-i18n="Zeichenraster">Zeichenraster</span>
@@ -177,12 +194,20 @@
           <label><input type="radio" name="gridStyle" value="none"><span data-i18n="Ohne">Ohne</span></label>
         </div>
       </div>
+      <label class="settings-row">
+        <span data-i18n="Standard-Leitungsfarbe">Standard-Leitungsfarbe</span>
+        <input id="defaultWireColorSetting" type="color" value="#23323b">
+      </label>
     </section>
-    <section class="settings-group" aria-labelledby="simulationSettingsHeading">
+    <section class="settings-group" data-settings-panel="simulation" aria-labelledby="simulationSettingsHeading" hidden>
       <h3 id="simulationSettingsHeading" data-i18n="Simulation und Python">Simulation und Python</h3>
       <label class="settings-row">
-        <span data-i18n="Messwerte am Bauteil anzeigen">Messwerte am Bauteil anzeigen</span>
-        <input id="readingsSetting" class="settings-switch" type="checkbox" role="switch">
+        <span data-i18n="Messwerte im Schaltplan">Messwerte im Schaltplan</span>
+        <select id="readingsSetting">
+          <option value="none" data-i18n="Aus">Aus</option>
+          <option value="selected" data-i18n="Ausgewähltes Bauteil">Ausgewähltes Bauteil</option>
+          <option value="all" data-i18n="Alle">Alle</option>
+        </select>
       </label>
       <label class="settings-row">
         <span data-i18n="Schriftgröße im Python-Editor">Schriftgröße im Python-Editor</span>
@@ -192,14 +217,29 @@
           <option value="16" data-i18n="Sehr groß">Sehr groß</option>
         </select>
       </label>
+      <label class="settings-row">
+        <span data-i18n="Zeilenumbruch im Python-Editor">Zeilenumbruch im Python-Editor</span>
+        <input id="pythonWrapSetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
     </section>
-    <section class="settings-group" aria-labelledby="mcpSettingsHeading">
+    <section class="settings-group" data-settings-panel="agents" aria-labelledby="mcpSettingsHeading" hidden>
       <h3 id="mcpSettingsHeading">Coding Agents · MCP</h3>
       <div class="settings-row">
         <button id="mcpChoose" type="button" data-i18n="Projektordner wählen …">Projektordner wählen …</button>
         <span id="mcpWorkspace" class="mcp-workspace" role="status"></span>
       </div>
-      <p class="mcp-note" data-i18n="Agenten können Projekte in diesem Ordner bearbeiten und Python mit deinen lokalen Benutzerrechten ausführen.">Agenten können Projekte in diesem Ordner bearbeiten und Python mit deinen lokalen Benutzerrechten ausführen.</p>
+      <label class="settings-row">
+        <span data-i18n="Projektzugriff">Projektzugriff</span>
+        <select id="mcpAccessSetting">
+          <option value="read" data-i18n="Lesend">Lesend</option>
+          <option value="edit" data-i18n="Bearbeiten">Bearbeiten</option>
+        </select>
+      </label>
+      <label class="settings-row">
+        <span data-i18n="Python-Ausführung erlauben">Python-Ausführung erlauben</span>
+        <input id="mcpPythonSetting" class="settings-switch" type="checkbox" role="switch">
+      </label>
+      <p class="mcp-note" data-i18n="Python läuft mit deinen lokalen Benutzerrechten. Kopiere die Konfiguration nach einer Änderung erneut.">Python läuft mit deinen lokalen Benutzerrechten. Kopiere die Konfiguration nach einer Änderung erneut.</p>
       <div class="settings-row">
         <label for="mcpClient" data-i18n="MCP-Client">MCP-Client</label>
         <select id="mcpClient"><option value="codex">Codex</option><option value="claude">Claude Code</option><option value="json" data-i18n="Anderer Client">Anderer Client</option></select>
@@ -209,7 +249,7 @@
         <button id="mcpShare" type="button" disabled data-i18n="Offenes Projekt freigeben">Offenes Projekt freigeben</button>
       </div>
     </section>
-    <section class="settings-group" aria-labelledby="updateSettingsHeading">
+    <section class="settings-group" data-settings-panel="general" aria-labelledby="updateSettingsHeading">
       <h3 id="updateSettingsHeading">Updates</h3>
       <label class="settings-row">
         <span data-i18n="Beim Start nach Updates suchen">Beim Start nach Updates suchen</span>
@@ -221,7 +261,7 @@
         <button id="manualUpdateDownload" type="button" class="primary" data-i18n="Herunterladen" hidden>Herunterladen</button>
       </div>
     </section>
-    <details class="settings-credits">
+    <details class="settings-credits" data-settings-panel="general">
       <summary data-i18n="Mitwirkende">Mitwirkende</summary>
       <dl>
         <div><dt data-i18n="Projektinhaber">Projektinhaber</dt><dd>LordSteini</dd></div>
@@ -233,6 +273,16 @@
     <button id="restartTour" type="button" data-i18n="Einführung starten">Einführung starten</button>
     <button id="closeSettings" type="button" class="primary" data-i18n="Schließen">Schließen</button>
   </div>
+</dialog>
+<dialog id="recoveryDialog" aria-labelledby="recoveryHeading">
+  <form method="dialog">
+    <h2 id="recoveryHeading" data-i18n="Ungespeicherten Schaltplan wiederherstellen?">Ungespeicherten Schaltplan wiederherstellen?</h2>
+    <p id="recoveryProject"></p>
+    <div class="dialog-actions">
+      <button value="discard" data-i18n="Verwerfen">Verwerfen</button>
+      <button class="primary" value="restore" data-i18n="Als Kopie wiederherstellen">Als Kopie wiederherstellen</button>
+    </div>
+  </form>
 </dialog>
 <dialog id="saveAsDialog" aria-labelledby="saveAsHeading">
   <form method="dialog">
