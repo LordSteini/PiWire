@@ -36,7 +36,9 @@ class Updates(unittest.TestCase):
         self.prepare();state=U.install(U.read(self.root),self.root)
         self.assertTrue(self.old.read_bytes().endswith(b'new'));self.assertTrue(Path(state['backup']).read_bytes().endswith(b'old'))
         state['phase']='installed';U.write(self.root/'pending.json',state)
+        next_stage=self.root/'stage-next-preparation';next_stage.mkdir();(next_stage/'in-progress').write_text('keep')
         U.confirm({'root':str(self.root),'target':str(self.old),'current':'2.5.0'})
+        self.assertTrue((next_stage/'in-progress').exists(),'confirmation must not remove another preparation')
         self.assertEqual(U.read(self.root)['phase'],'complete');self.assertFalse(Path(state['backup']).exists())
     def test_swap_failure_restores_previous_app(self):
         self.prepare();real=U.os.replace
@@ -45,6 +47,7 @@ class Updates(unittest.TestCase):
             return real(source,target)
         with patch.object(U.os,'replace',side_effect=fail_new),self.assertRaises(OSError):U.install(U.read(self.root),self.root)
         self.assertTrue(self.old.read_bytes().endswith(b'old'))
+        self.assertFalse(list(self.base.glob('.*.update-*')))
     def test_wrong_installation_cannot_arm_update(self):
         self.prepare()
         with self.assertRaisesRegex(ValueError,'another installation'):U.arm({'root':str(self.root),'target':'/somewhere/else','pid':1,'restart':False})
@@ -60,3 +63,23 @@ class Updates(unittest.TestCase):
         with patch.object(U,'alive',side_effect=[True,False,False]),patch.object(U.time,'sleep'),patch.object(U,'install',side_effect=lambda s,r:s) as install,patch.object(U,'launch') as launch:
             U.apply(self.root);install.assert_called_once();launch.assert_not_called()
         self.assertEqual(U.read(self.root)['phase'],'installed')
+
+    def windows_state(self):
+        target=self.base/'Installed App';(target/'resources/app').mkdir(parents=True)
+        (target/'resources/app/package.json').write_text('{"name":"piwire","version":"2.4.0"}')
+        (target/'PiWire.exe').write_bytes(b'old executable');(target/'user-note').write_text('keep')
+        return {'kind':'windows','target':str(target),'package':str(self.package),'sha256':U.digest(self.package),'current':'2.4.0','version':'2.5.0'}
+    def test_incomplete_windows_backup_never_replaces_working_app(self):
+        state=self.windows_state();target=Path(state['target'])
+        def full_disk(source,destination,**kwargs):
+            Path(destination).mkdir();Path(destination,'partial').write_text('incomplete');raise OSError('disk full')
+        with patch.object(U.shutil,'copytree',side_effect=full_disk),self.assertRaises(OSError):U.install(state,self.root)
+        self.assertEqual((target/'PiWire.exe').read_bytes(),b'old executable');self.assertEqual((target/'user-note').read_text(),'keep')
+        self.assertFalse(list(self.base.glob('.Installed App.previous-*')))
+    def test_failed_windows_installer_restores_full_previous_directory(self):
+        state=self.windows_state();target=Path(state['target'])
+        def failed_installer(*args,**kwargs):
+            (target/'resources/app/package.json').write_text('{"name":"piwire","version":"2.5.0"}');(target/'incomplete-new-file').write_text('broken');raise RuntimeError('installer failed')
+        with patch.object(U,'run',side_effect=failed_installer),self.assertRaises(RuntimeError):U.install(state,self.root)
+        self.assertEqual(json.loads((target/'resources/app/package.json').read_text())['version'],'2.4.0')
+        self.assertFalse((target/'incomplete-new-file').exists());self.assertEqual((target/'user-note').read_text(),'keep')

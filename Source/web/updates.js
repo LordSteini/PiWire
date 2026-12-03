@@ -366,7 +366,7 @@ function paintUpdate(){
 async function pollUpdate(){
   clearTimeout(updatePoll);
   try{updateState=await native('updateStatus');paintUpdate();}catch{}
-  if(['downloading','preparing','applying'].includes(updateState.phase))updatePoll=setTimeout(pollUpdate,500);
+  updatePoll=setTimeout(pollUpdate,['downloading','preparing','applying'].includes(updateState.phase)?500:5000);
 }
 async function restartForUpdate(){closeUpdatePrompt();await window.requestClose('restartUpdate');}
 if(typeof document!=='undefined'){

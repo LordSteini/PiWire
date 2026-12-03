@@ -208,7 +208,7 @@ def install(state,root):
     target=Path(state['target']);package=Path(state['package']);kind=state['kind']
     if digest(package)!=state['sha256']:raise ValueError('Prepared update was modified; download it again')
     target_valid(kind,target,state['current'])
-    backup=None
+    backup=None;backup_ready=False;adjacent=None
     try:
         if kind=='mac' or kind=='appimage':
             candidate=Path(state['candidate']) if kind=='mac' else package
@@ -224,7 +224,7 @@ def install(state,root):
             except Exception:os.replace(backup,target);backup=None;raise
             state['backup']=str(backup)
         elif kind=='windows':
-            backup=target.with_name('.'+target.name+'.previous-'+uuid.uuid4().hex);shutil.copytree(target,backup,symlinks=True)
+            backup=target.with_name('.'+target.name+'.previous-'+uuid.uuid4().hex);shutil.copytree(target,backup,symlinks=True);backup_ready=True
             # NSIS /D must be the final, unquoted argument, even when it contains spaces.
             command=subprocess.list2cmdline([str(package),'/S'])+' /D='+str(target)
             run(command,1200)
@@ -236,7 +236,11 @@ def install(state,root):
             if run(['/usr/bin/dpkg-query','-W','-f=${Version}','piwire'],30)!=state['version']:raise RuntimeError('DEB version verification failed')
         return state
     except Exception:
-        if kind=='windows' and backup and backup.is_dir():
+        if adjacent and adjacent.exists():
+            if adjacent.is_dir():shutil.rmtree(adjacent,ignore_errors=True)
+            else:adjacent.unlink(missing_ok=True)
+        if kind=='windows' and backup and backup.is_dir() and not backup_ready:shutil.rmtree(backup,ignore_errors=True)
+        if kind=='windows' and backup and backup.is_dir() and backup_ready:
             failed=target.with_name('.'+target.name+'.failed-'+uuid.uuid4().hex)
             os.replace(target,failed);os.replace(backup,target);shutil.rmtree(failed,ignore_errors=True)
         raise
@@ -255,9 +259,10 @@ def confirm(request):
     if (allowed or inside) and backup.exists() and not backup.is_symlink():
         if backup.is_dir():shutil.rmtree(backup,ignore_errors=True)
         else:backup.unlink(missing_ok=True)
-    for directory in root.glob('stage-*'):
-        if directory.is_dir() and not directory.is_symlink():shutil.rmtree(directory,ignore_errors=True)
-    shutil.rmtree(root/'downloads',ignore_errors=True)
+    directory=Path(state['package']).parent
+    if directory.parent==root and directory.name.startswith('stage-') and directory.is_dir() and not directory.is_symlink():
+        shutil.rmtree(directory,ignore_errors=True)
+    (root/'downloads'/Path(state['package']).name).unlink(missing_ok=True)
     return public(state)
 
 
