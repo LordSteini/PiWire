@@ -1,7 +1,7 @@
 const assert=require('node:assert/strict'),path=require('node:path');
 module.exports=async function checkUpdater(application,page,directory){
   await application.evaluate(({app,dialog})=>{
-    const u=require(require('node:path').join(app.getAppPath(),'updates.cjs'));
+    const u=process.mainModule.require(app.getAppPath()+'/updates.cjs');
     u.testOriginal={check:u.check,fetchAsset:u.fetchAsset,status:u.status,arm:u.arm,message:dialog.showMessageBox};
     let state={phase:'idle'};u.testRestarts=0;
     u.check=async()=>[{tag_name:'v2.5.1',assets:[{name:'PiWire-2.5.1-Linux-x64.deb'}]}];
@@ -18,9 +18,9 @@ module.exports=async function checkUpdater(application,page,directory){
     await page.evaluate(()=>{doc.title='Unsaved update test';changed();});
     await application.evaluate(({dialog})=>{dialog.showMessageBox=async()=>({response:1});});
     await page.evaluate(()=>restartForUpdate());
-    assert.equal(await application.evaluate(({app})=>require(require('node:path').join(app.getAppPath(),'updates.cjs')).testRestarts),0,'cancelled Save keeps the old process and never arms installation');
+    assert.equal(await application.evaluate(({app})=>process.mainModule.require(app.getAppPath()+'/updates.cjs').testRestarts),0,'cancelled Save keeps the old process and never arms installation');
   }finally{
-    await application.evaluate(({app,dialog})=>{const u=require(require('node:path').join(app.getAppPath(),'updates.cjs')),o=u.testOriginal;u.check=o.check;u.fetchAsset=o.fetchAsset;u.status=o.status;u.arm=o.arm;dialog.showMessageBox=o.message;delete u.testOriginal;});
+    await application.evaluate(({app,dialog})=>{const u=process.mainModule.require(app.getAppPath()+'/updates.cjs'),o=u.testOriginal;u.check=o.check;u.fetchAsset=o.fetchAsset;u.status=o.status;u.arm=o.arm;dialog.showMessageBox=o.message;delete u.testOriginal;});
     await page.evaluate(()=>{clearTimeout(updatePoll);updateState={phase:'idle'};paintUpdate();showProject(C.transistorExample());});
   }
   console.log('PASS: background update UI, editing while downloading, ready/later and Save-cancel before restart (offline fixture, no release download)');
