@@ -1,32 +1,42 @@
-# PiWire 2.5.0 — Electronics component catalog
+# PiWire 2.5.0 — Electronics simulation and in-place updates
 
-The palette expands from 34 to **96 drawing templates**, organized into ten categories. Search by English or German name, component kind or terminal label, and filter by category.
+Build and simulate electronics with or without a Raspberry Pi. This release expands the categorized palette to **96 drawing templates**, adds electrical and functional models across the predefined catalog, and makes measurement, settings and desktop updates easier to use.
 
-New templates cover passive variants, additional semiconductors, sources, contacts, powered analog parts, digital logic, indicators and Raspberry Pi module interfaces. Each template has a category, terminal definition, property labels/units and an explicit current simulation status. The inspector supports range-checked additional drawing properties such as lamp power, wiper position and capacitor voltage rating.
+## Circuits and simulation
 
-Existing template terminal keys and positions are preserved. A powered op amp is a separate template, leaving existing three-pin op amps unchanged. Properties survive project save/load, duplication, undo/redo and MCP edits. New template kinds require PiWire 2.5.0 or later.
+- Start an empty electronics circuit or a Raspberry Pi project. The battery–switch–lamp example runs without a Pi, Python or an explicit ground symbol.
+- Use 87 electrical models and eight functional Python bus devices, including reactive parts, transistors, analog functions, motor/relay/fuse dynamics, logic, I²C sensors/OLED and SPI ADC devices. Custom symbols require an assigned model.
+- Explore finite time-domain traces with a shared mouse/keyboard cursor, compare up to eight measured components and export full-precision CSV.
+- Change potentiometer position, light, temperature or supported sensor input during DC/Python execution without changing the saved project.
+- Open bundled lamp, transistor, RC, motor, counter, I²C and ADC examples.
+- Unsupported models, invalid values and shorted sources block incomplete calculations. Failed calculations, Stop and Reset clear stale measurements; overload indications remain available.
 
-**Catalog, simulation hardening and complete catalog model coverage.** 87 templates have electrical models and eight have functional Python bus contracts. Active model parameters affect the electrical calculation; other extra drawing parameters remain stored-only. Exact individual IEC symbol references remain unverified. Functional module connections are not physical package pin numbering.
+Models are simplified and generic. Functional bus contracts do not reproduce physical serial waveforms, and Python execution and finite time-domain analysis remain separate. The palette uses IEC-style symbols; exact individual IEC symbol references remain unverified. Consult the component datasheet for physical pinouts and limits.
 
-The release includes editor/catalog tests, a legacy terminal compatibility fixture and expanded packaged-editor checks for category/search behavior, parameter editing and both languages.
+## Settings and appearance
 
-[Complete component inventory, compatibility and next milestones](component-catalog.md) · [User guide](user-guide.md)
+- Choose any accent colour, with readable variants for light, dark and system appearance and a default-colour reset.
+- Use the expanded settings and project recovery, startup preferences, default wire colour, selected/all/hidden readings, Python wrapping/gutter and MCP access controls.
+- Keep existing project terminal definitions compatible. New component kinds require PiWire 2.5.0 or later.
 
-## Simulation hardening
+## Desktop updates
 
-- Choose an empty electronics circuit or a Raspberry Pi project when starting a drawing.
-- Run a pure DC circuit without Python. A bundled battery–switch–lamp example works without a Pi or an explicit ground symbol.
-- Model a lamp using rated voltage and power, with visible brightness and an overpower warning.
-- Block unsupported components and directly shorted sources; report unconnected terminals.
-- Give isolated circuits separate numerical voltage references.
-- Keep DC sessions interactive until Stop; Stop/Reset clears previous readings and disables contacts. Solver failures never leave stale or incomplete values displayed.
+Choose Update to download and prepare a verified package in the background while continuing to edit. When it is ready, choose **Restart now** or **Later**. Restart uses the usual save/discard/cancel flow and restores the saved current project. A prepared update is applied after normal exit, so the next start uses the new version.
 
-[Simulation behavior, limits and validation](simulation.md). Native time-domain traces and functional bus devices are included; see [contracts and limits](simulation-completion.md).
+**One-time upgrade:** versions before 2.5.0 need their existing download/install procedure once to receive this updater. Future updates require a supported writable installation and a SHA-256 digest in the release metadata. Linux DEB updates can ask for system authorization. Legacy portable archives and apps running from a read-only DMG cannot replace themselves. Installation-failure recovery is included; this is not guaranteed rollback for every application or operating-system failure.
 
-## Milestone 3a: additional DC models
+## Downloads
 
-Fifteen more catalog templates have generic DC models, bringing coverage to thirty. Potentiometer/light/temperature and transistor parameters now affect the circuit. Multi-terminal measurements expose per-terminal currents and total absorbed power. The bundled potentiometer–transistor example demonstrates a controlled LED. These models are generic, not vendor models inferred from labels. Native time-domain simulation, loads, logic and functional peripheral protocols are implemented in milestone 3. [Definitions and validation](dc-models.md).
+| Platform | Package |
+| --- | --- |
+| macOS 13+ on Apple Silicon or Intel | Universal DMG; drag PiWire into a writable Applications folder and open it there |
+| Windows 10/11 x64 | Per-user Setup EXE |
+| Linux desktop x86-64, glibc 2.35+ | DEB or executable AppImage |
 
-## Milestone 3 completion
+The macOS application is ad-hoc signed; the Windows installer is unsigned. `SHA256SUMS.txt` accompanies all four packages.
 
-Native time-domain plots/cursor, reactive and dependent-source models, analog functions, motor/relay/fuse dynamics, logic and eight functional bus devices complete the predefined catalog. Five new bundled examples cover RC, motor, counter, I²C and ADC. Python and finite time-domain execution remain separate; bus transactions do not emulate serial waveforms. [Coverage, verification and model limitations](simulation-completion.md). This document describes development changes; it does not publish a release.
+## Validation
+
+All eight jobs in the [cross-platform verification run](https://github.com/LordSteini/PiWire/actions/runs/47066144892) passed. This includes 105 Python tests on Linux, Windows and both Mac architectures; editor, theme, download and MCP checks; real packaged-editor interaction and project restoration; and actual offline update replacement from DMG, EXE, AppImage and DEB in disposable installations. Release packages are the exact verified build artifacts; the publishing workflow checks that the program source is unchanged and validates their checksums before publishing.
+
+[User guide](https://github.com/LordSteini/PiWire/blob/v2.5.0/docs/user-guide.md) · [Component inventory](https://github.com/LordSteini/PiWire/blob/v2.5.0/docs/component-catalog.md) · [Model contracts and limits](https://github.com/LordSteini/PiWire/blob/v2.5.0/docs/simulation-completion.md) · [Measurement workflow](https://github.com/LordSteini/PiWire/blob/v2.5.0/docs/simulation-workflow.md) · [Update requirements](https://github.com/LordSteini/PiWire/blob/v2.5.0/docs/in-place-updates.md)

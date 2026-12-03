@@ -1,8 +1,8 @@
 # PiWire
 
-PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
+PiWire is a desktop circuit editor and electronics simulator for Raspberry Pi and standalone circuits. Place components, connect pins, adjust wire routes, and share the result as an editable project, PDF, or SVG. The editor and simulation work offline, with Python and ngspice included. The interface and introductory tour are available in German and English.
 
-[Releases](https://github.com/LordSteini/PiWire/releases) · [User guide](docs/user-guide.md) · [Coding agents (MCP)](docs/mcp.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.4.0.md)
+[Releases](https://github.com/LordSteini/PiWire/releases) · [User guide](docs/user-guide.md) · [Coding agents (MCP)](docs/mcp.md) · [Deutsch](docs/handbuch.md) · [Release notes](docs/piwire-2.5.0.md)
 
 ![PiWire editor on macOS showing the traffic-light schematic with a selected wire](docs/screenshots/02-traffic-light-editor.webp)
 
@@ -10,11 +10,11 @@ PiWire is a desktop editor and GPIO/DC simulator for Raspberry Pi circuits. Plac
 
 | Platform | Package | How to start |
 | --- | --- | --- |
-| macOS 13+ on Apple Silicon or Intel | [Universal DMG 2.4.0](https://github.com/LordSteini/PiWire/releases/download/v2.4.0/PiWire-2.4.0-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
-| Windows 10/11 x64 | [Installer EXE 2.4.0](https://github.com/LordSteini/PiWire/releases/download/v2.4.0/PiWire-2.4.0-Windows-x64-Setup.exe) | Run the installer; use PiWire from the Start menu. |
-| Linux desktop x86-64 (glibc 2.35+) | [DEB 2.4.0](https://github.com/LordSteini/PiWire/releases/download/v2.4.0/PiWire-2.4.0-Linux-x64.deb) · [AppImage 2.4.0](https://github.com/LordSteini/PiWire/releases/download/v2.4.0/PiWire-2.4.0-Linux-x64.AppImage) | Install the DEB using your software manager, or mark the AppImage executable and open it. |
+| macOS 13+ on Apple Silicon or Intel | [Universal DMG 2.5.0](https://github.com/LordSteini/PiWire/releases/download/v2.5.0/PiWire-2.5.0-macOS-universal.dmg) | Drag PiWire into Applications, then open it there. |
+| Windows 10/11 x64 | [Installer EXE 2.5.0](https://github.com/LordSteini/PiWire/releases/download/v2.5.0/PiWire-2.5.0-Windows-x64-Setup.exe) | Run the installer; use PiWire from the Start menu. |
+| Linux desktop x86-64 (glibc 2.35+) | [DEB 2.5.0](https://github.com/LordSteini/PiWire/releases/download/v2.5.0/PiWire-2.5.0-Linux-x64.deb) · [AppImage 2.5.0](https://github.com/LordSteini/PiWire/releases/download/v2.5.0/PiWire-2.5.0-Linux-x64.AppImage) | Install the DEB using your software manager, or mark the AppImage executable and open it. |
 
-[2.4.0 SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.4.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
+[2.5.0 SHA-256 checksums](https://github.com/LordSteini/PiWire/releases/download/v2.5.0/SHA256SUMS.txt) · [Apple’s guide to opening an app on macOS](https://support.apple.com/en-us/102445)
 
 ## First schematic
 
@@ -30,6 +30,8 @@ The seven-step tour uses an **editable traffic light with three LEDs, a pedestri
 
 - **Coding agents.** Use the bundled local MCP server to edit projects, inspect previews, run simulations and share an open editor with Codex, Claude Code or another MCP client. [Setup and tools](docs/mcp.md)
 - **Offline simulation.** Switch between Draw and Simulation, run a DC circuit without a Pi or Python, or run Python with GPIO Zero or the RPi.GPIO adapter, and interact with buttons and switches. Python and ngspice are included.
+- **Time traces and live inputs.** Compare up to eight measured curves with a shared cursor, export full-precision CSV and change supported light, temperature and potentiometer inputs during DC/Python execution.
+- **Appearance and updates.** Choose a custom accent colour, use project recovery and expanded settings, and prepare verified desktop updates in the background with Restart now or Later.
 - **Live electrical readings.** Inspect GPIO states and component voltage, current and power, with basic overload warnings. Open/save Python files or keep code inside the project.
 - **GPIO layout.** Choose physical header pins individually or as ranges. The editor shows GPIO and alternate-function labels and aligns terminals to the grid.
 - **Routing and junctions.** Connect terminals, place corners on the grid, drag wire segments or corner handles, and connect to an existing wire to create a junction. Shift-click starts from an existing wire. Automatic routing looks for separate tracks and uses a gap to mark unconnected crossings.

@@ -1,0 +1,101 @@
+name: Publish PiWire 2.5.0
+
+on:
+  push:
+    branches: [main]
+    paths: [.github/workflows/release-2.5.0.yml, docs/piwire-2.5.0.md]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  actions: read
+
+concurrency:
+  group: piwire-v2.5.0
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    env:
+      GH_TOKEN: ${{ github.token }}
+      VERIFIED_RUN: '47066144892'
+      VERIFIED_SHA: b973967d453851db7f6cc49c99395e9a16402553
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Verify the tested source and successful build
+        run: |
+          set -euo pipefail
+          test "$GITHUB_REF" = refs/heads/main
+          test "$(node -p "require('./Source/electron/package.json').version")" = 2.5.0
+          git merge-base --is-ancestor "$VERIFIED_SHA" HEAD
+          git diff --exit-code "$VERIFIED_SHA" HEAD -- Source .github/workflows/simulation.yml
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN" > verified-run.json
+          gh api "repos/$GITHUB_REPOSITORY/actions/runs/$VERIFIED_RUN/jobs?per_page=100" > verified-jobs.json
+          python3 - <<'PY'
+          import json, os
+          run=json.load(open('verified-run.json'))
+          jobs=json.load(open('verified-jobs.json'))['jobs']
+          assert run['head_sha']==os.environ['VERIFIED_SHA']
+          assert run['conclusion']=='success' and run['status']=='completed'
+          assert run['workflow_id']==434997277
+          assert len(jobs)==8 and all(j['conclusion']=='success' for j in jobs)
+          PY
+      - uses: actions/download-artifact@v4
+        with:
+          name: PiWire-release-candidate
+          run-id: ${{ env.VERIFIED_RUN }}
+          github-token: ${{ github.token }}
+          path: release-assets
+      - name: Validate the complete installer set
+        working-directory: release-assets
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          import re
+          expected={'PiWire-2.5.0-Linux-x64.AppImage','PiWire-2.5.0-Linux-x64.deb',
+                    'PiWire-2.5.0-Windows-x64-Setup.exe','PiWire-2.5.0-macOS-universal.dmg'}
+          lines=Path('SHA256SUMS.txt').read_text().splitlines()
+          assert len(lines)==4 and all(re.fullmatch(r'[0-9a-f]{64}  [A-Za-z0-9._-]+',l) for l in lines)
+          assert {l[66:] for l in lines}==expected
+          assert {p.name for p in Path('.').iterdir()}==expected|{'SHA256SUMS.txt'}
+          assert all(Path(n).is_file() and Path(n).stat().st_size>1000000 for n in expected)
+          PY
+          sha256sum --strict -c SHA256SUMS.txt
+      - name: Publish the verified installers
+        run: |
+          set -euo pipefail
+          tag=v2.5.0
+          if gh release view "$tag" --json isDraft,targetCommitish > existing-release.json; then
+            python3 - <<'PY'
+          import json, os
+          r=json.load(open('existing-release.json'))
+          assert r['isDraft'], 'Refusing to overwrite an already published release'
+          assert r['targetCommitish']==os.environ['GITHUB_SHA'], 'Draft belongs to a different commit'
+          PY
+          else
+            gh release create "$tag" --target "$GITHUB_SHA" --draft \
+              --title 'PiWire 2.5.0 — Electronics simulation and in-place updates' \
+              --notes-file docs/piwire-2.5.0.md
+          fi
+          gh release upload "$tag" release-assets/* --clobber
+          gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" > uploaded-release.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import hashlib, json
+          assets=json.load(open('uploaded-release.json'))['assets']
+          expected={p.name:p for p in Path('release-assets').iterdir()}
+          assert {a['name'] for a in assets}==set(expected)
+          for a in assets:
+              p=expected[a['name']]
+              assert a['state']=='uploaded' and a['size']==p.stat().st_size
+              with p.open('rb') as f:
+                  digest=hashlib.sha256()
+                  for chunk in iter(lambda:f.read(1024*1024),b''):digest.update(chunk)
+              assert a['digest']=='sha256:'+digest.hexdigest()
+          PY
+          gh release edit "$tag" --draft=false --latest
