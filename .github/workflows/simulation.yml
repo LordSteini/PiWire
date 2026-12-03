@@ -174,7 +174,7 @@ jobs:
           deb="release-assets/PiWire-$version-Linux-x64.deb"
           python3 Source/packaging/check_installer.py linux "$deb" "release-assets/PiWire-$version-Linux-x64.AppImage"
           sudo apt-get install -y "$PWD/$deb"
-          sudo python3 Source/packaging/check_update.py deb "$PWD/$deb"
+          sudo "${pythonLocation}/bin/python3" Source/packaging/check_update.py deb "$PWD/$deb"
           npm ci --prefix Source/mcp
           npm install --prefix Source/build/ui-tests playwright@1.56.1
           NODE_PATH="$PWD/Source/build/ui-tests/node_modules" PIWIRE_TEST_SANDBOX=1 xvfb-run -a node Source/simulation/tests/ui.cjs /opt/piwire/piwire
