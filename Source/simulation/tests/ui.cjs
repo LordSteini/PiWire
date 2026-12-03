@@ -6,7 +6,7 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
   const temporary=fs.mkdtempSync(path.join(os.tmpdir(),'piwire-ui-'));
   const liveState=path.join(temporary,'Live connection');
   const executablePath=path.resolve(process.argv[2]);
-  const application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home'),PIWIRE_MCP_STATE_DIR:liveState}});
+  let application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PYTHONHOME:path.join(temporary,'invalid-python-home'),PIWIRE_MCP_STATE_DIR:liveState}});
   try{
     const page=await application.firstWindow(),errors=[];
     page.on('pageerror',e=>errors.push(e.message));
@@ -87,6 +87,18 @@ const path=require('node:path'),fs=require('node:fs'),os=require('node:os');
     assert.equal(JSON.parse(fs.readFileSync(projectFile,'utf8')).simulation.code,imported,'native project save persists code');
     await liveEditor(application,page,executablePath,temporary,projectFile,liveState);
     assert.deepEqual(errors,[]);
+    // Exercise the real close/relaunch and one-shot project handoff without installing a package into this test app.
+    await application.evaluate(({app})=>{process.mainModule.require(app.getAppPath()+'/updates.cjs').arm=async()=>true;});
+    await page.evaluate(async()=>{await native('reset');showProject({...C.rcExample(),title:'Update restart restoration'});await setPreferences({accentColor:'#8050dd'});});
+    const closed=application.waitForEvent('close');
+    await page.evaluate(()=>window.requestClose('restartUpdate')).catch(error=>{if(!/closed|destroyed/i.test(error.message))throw error;});
+    await closed;
+    application=await electron.launch({executablePath,args:[...(process.env.PIWIRE_TEST_SANDBOX==='1'?[]:['--no-sandbox']),'--user-data-dir='+temporary],env:{...process.env,PYTHONUTF8:'1',XDG_CONFIG_HOME:temporary,PIWIRE_MCP_STATE_DIR:liveState}});
+    const restarted=await application.firstWindow();
+    await restarted.waitForFunction(()=>typeof doc!=='undefined'&&doc.title==='Update restart restoration'&&preferences?.accentColor==='#8050dd');
+    assert.equal(await restarted.evaluate(()=>doc.simulation.analysis),'transient');
+    assert.equal(await restarted.evaluate(()=>JSON.stringify(doc)===saved),true);
+    console.log('PASS: actual update restart restores the clean project, analysis settings and custom accent preference');
     console.log('PASS: packaged editor, simulation mode, real Python, buttons, keyboard focus, GPIO display, errors, reset and code persistence');
   }catch(error){const page=await application.firstWindow();console.error('UI diagnostics:',await page.evaluate(()=>({status:document.getElementById('simulationStatus').textContent,console:document.getElementById('simulationConsole').textContent,state:simulationState?.state,busy:simulationBusy,code:document.getElementById('simulationCode').value})).catch(()=>null));throw error;}finally{await application.evaluate(({app})=>app.exit(0)).catch(()=>{});await application.close().catch(()=>{});fs.rmSync(temporary,{recursive:true,force:true});}
 })().catch(error=>{console.error(error);process.exitCode=1;});
