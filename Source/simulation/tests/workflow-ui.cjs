@@ -10,9 +10,11 @@ module.exports=async function checkWorkflow(application,page,directory,temporary
   await page.locator('#tracePlot').focus();await page.keyboard.press('Home');await page.waitForFunction(()=>simulationState.cursor===0);
   await page.keyboard.press('ArrowRight');await page.waitForFunction(()=>simulationState.cursor===1);
   await page.keyboard.press('End');await page.waitForFunction(()=>simulationState.cursor===500);
-  const box=await page.locator('#tracePlot svg').boundingBox();
-  await page.mouse.click(box.x+box.width*(58+540*.2)/640,box.y+box.height*.5);
-  await page.waitForFunction(()=>simulationState.cursor===100);
+  const plot=page.locator('#tracePlot svg');await plot.scrollIntoViewIfNeeded();
+  const box=await plot.boundingBox();
+  await plot.click({position:{x:box.width*(58+540*.2)/640,y:box.height*.5}});
+  // More samples than physical pixels: mouse selection is pixel-quantized.
+  await page.waitForFunction(()=>Math.abs(simulationState.cursor-100)<=2);
   const voltages=await page.evaluate(()=>simulationState.measurements.filter(m=>['capacitor','resistor'].includes(m.model)).map(m=>m.voltage));
   assert(Math.abs(voltages.reduce((a,b)=>a+b,0)-5)<.001);
   const csvFile=path.join(temporary,'measurements.csv');
