@@ -12,7 +12,7 @@ simulationControls=function(){
       const field=liveInputFields[part.kind],spec=C.template(part.kind).parameters.find(p=>p.key===field);
       const form=document.createElement('form');form.className='live-input';form.dataset.part=part.id;
       const label=document.createElement('label'),input=document.createElement('input'),button=document.createElement('button');
-      input.type='number';input.min=String(spec.min);input.max=String(spec.max);input.step='any';input.value=String(part.parameters?.[field]??spec.value);input.required=true;input.dataset.parameter=field;
+      input.type='number';input.min=String(spec.min);input.max=String(spec.max);input.step='any';input.value=String(part.parameters?.[field]??spec.value);input.required=true;input.dataset.liveParameter=field;
       label.textContent=part.name+' · '+tr(spec.label)+(spec.unit?' ('+spec.unit+')':'');label.append(input);button.textContent=tr('Apply to run');button.type='submit';
       form.append(label,button);$('liveInputs').append(form);
       form.onsubmit=async event=>{
@@ -25,7 +25,7 @@ simulationControls=function(){
     }
   }
   for(const form of $('liveInputs').querySelectorAll('form')){
-    const input=form.querySelector('input'),value=simulationState?.inputs?.[form.dataset.part]?.[input.dataset.parameter];
+    const input=form.querySelector('input'),value=simulationState?.inputs?.[form.dataset.part]?.[input.dataset.liveParameter];
     if(value!==undefined&&document.activeElement!==input&&!liveInputBusy)input.value=String(value);
     for(const control of form.elements)control.disabled=simulationBusy||liveInputBusy||!active;
   }
